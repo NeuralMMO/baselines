@@ -37,21 +37,13 @@ To log the training process, edit the wandb section in `config.yaml` and remove 
 
 ### Agent zoo and your custom policy
 
-This baseline comes with four different models under the `agent_zoo` directory: `neurips23_start_kit`, `yaofeng`, `takeru`, and `hybrid`. You can use any of these models by specifying the `-a` argument.
+The baseline model is `neurips23_start_kit` under the `agent_zoo` directory; use it with the `-a` argument.
 
 ```
-python train.py -a hybrid
+python train.py -a neurips23_start_kit
 ```
 
 You can also create your own policy by creating a new module under the `agent_zoo` directory, which should contain `Policy`, `Recurrent`, and `RewardWrapper` classes.
-
-### Curriculum Learning using Syllabus
-
-The training script supports automatic curriculum learning using the [Syllabus](https://github.com/RyanNavillus/Syllabus) library. To use it, add `--syllabus` to the command line.
-
-```
-python train.py --syllabus
-```
 
 ## Replay generation
 
@@ -149,8 +141,8 @@ python scripts/play_systemone.py --agents 8 --ticks 100 --replay
 ```
 
 That writes `runs/systemone-<timestamp>.replay.lzma` next to the JSONL log.
-Open <https://kywch.github.io/nmmo-client/>, choose *upload a json / lzma
-file*, and pick it. `--dry-run --replay` works without a key, and recording
+Open <https://kywch.github.io/nmmo-client/>, choose _upload a json / lzma
+file_, and pick it. `--dry-run --replay` works without a key, and recording
 costs nothing beyond a few kilobytes per tick.
 
 The pure layers are covered by `tests/fast/test_llm_harness_*.py`, which import

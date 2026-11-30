@@ -33,7 +33,6 @@ def init_wandb(args, resume=True):
 			"policy": args.policy,
 			"recurrent": args.recurrent,
 			"reward_wrapper": args.reward_wrapper,
-			"syllabus": args.syllabus,
 		},
 		"name": args.exp_name,
 		"monitor_gym": True,
@@ -45,7 +44,7 @@ def init_wandb(args, resume=True):
 	return wandb.init(**wandb_kwargs)
 
 
-def train(args, env_creator, agent_creator, syllabus=None):
+def train(args, env_creator, agent_creator):
 	data = clean_pufferl.create(
 		config=args.train,
 		agent_creator=agent_creator,
@@ -60,8 +59,6 @@ def train(args, env_creator, agent_creator, syllabus=None):
 	while not clean_pufferl.done_training(data):
 		clean_pufferl.evaluate(data)
 		clean_pufferl.train(data)
-		if syllabus is not None:
-			syllabus.log_metrics(data.wandb, step=data.global_step)
 
 	print("Done training. Saving data...")
 	clean_pufferl.close(data)

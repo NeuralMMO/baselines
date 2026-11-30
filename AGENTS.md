@@ -38,19 +38,19 @@ non-mutating version used in CI.
 A rule without an enforcer is a reminder, not a guarantee. Know which kind you
 are reading.
 
-| Rule | Enforced by | Strength |
-| --- | --- | --- |
-| Agent never pushes | `.opencode/opencode.json`, `.claude/settings.json` deny `git push`; the hook runs in the human's shell | Hard for those agents |
-| Agent never commits without explicit instruction | `.opencode/opencode.json`, `.claude/settings.json` deny `git commit` | Hard for those agents; rule only for Cursor, Copilot, Codex and Zed |
-| No force-push or hard reset | Same permission files | Hard for those agents |
-| No secrets in a commit | `detect-secrets` pre-commit hook and `.secrets.baseline` | Hard |
-| Format and lint pass | ruff in pre-commit and `check.py` | Hard |
-| Module dependencies and no cycles | `tach check` in `check.py` | Hard |
-| Fast tests pass | `pytest tests/fast` in `check.py` | Hard |
-| Changed lines have tests | advisory `diff-cover` and the review checklist | Advisory |
-| Plan approved before non-trivial work | `plan-change` skill and the human | Advisory |
-| One logical change per commit | review checklist and the human | Advisory |
-| Generated data is never hand-edited | review checklist | Advisory |
+| Rule                                             | Enforced by                                                                                            | Strength                                                            |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| Agent never pushes                               | `.opencode/opencode.json`, `.claude/settings.json` deny `git push`; the hook runs in the human's shell | Hard for those agents                                               |
+| Agent never commits without explicit instruction | `.opencode/opencode.json`, `.claude/settings.json` deny `git commit`                                   | Hard for those agents; rule only for Cursor, Copilot, Codex and Zed |
+| No force-push or hard reset                      | Same permission files                                                                                  | Hard for those agents                                               |
+| No secrets in a commit                           | `detect-secrets` pre-commit hook and `.secrets.baseline`                                               | Hard                                                                |
+| Format and lint pass                             | ruff in pre-commit and `check.py`                                                                      | Hard                                                                |
+| Module dependencies and no cycles                | `tach check` in `check.py`                                                                             | Hard                                                                |
+| Fast tests pass                                  | `pytest tests/fast` in `check.py`                                                                      | Hard                                                                |
+| Changed lines have tests                         | advisory `diff-cover` and the review checklist                                                         | Advisory                                                            |
+| Plan approved before non-trivial work            | `plan-change` skill and the human                                                                      | Advisory                                                            |
+| One logical change per commit                    | review checklist and the human                                                                         | Advisory                                                            |
+| Generated data is never hand-edited              | review checklist                                                                                       | Advisory                                                            |
 
 ## Decision rule
 
@@ -105,16 +105,15 @@ python -m pytest tests/slow -q -m slow # model/GPU tests, manual
 
 ## Architecture map
 
-| Area | Responsibility |
-| --- | --- |
-| `agent_zoo/` | Policies, recurrent models and reward wrappers, one package per agent |
-| `reinforcement_learning/` | Environment, PufferLib training loop, stats wrapper |
-| `syllabus_wrapper.py` | Curriculum tasks and syllabus integration |
-| `curriculum_generation/` | Task encoder, task sampler, manual curricula |
-| `neurips23_evaluation/` | Held-out evaluation tasks |
-| `analysis/` | Offline result processing |
-| `train.py`, `evaluate.py` | Entry points only |
-| `config_utils.py`, `torch_compat.py` | Pure helpers |
+| Area                                 | Responsibility                                                        |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| `agent_zoo/`                         | Policies, recurrent models and reward wrappers, one package per agent |
+| `reinforcement_learning/`            | Environment, PufferLib training loop, stats wrapper                   |
+| `curriculum_generation/`             | Task encoder, task sampler, manual curricula                          |
+| `neurips23_evaluation/`              | Held-out evaluation tasks                                             |
+| `analysis/`                          | Offline result processing                                             |
+| `train.py`, `evaluate.py`            | Entry points only                                                     |
+| `config_utils.py`, `torch_compat.py` | Pure helpers                                                          |
 
 `docs/ARCHITECTURE.md` has the full map, allowed dependencies and "where do I
 put this" table. `tach.toml` enforces the dependency graph mechanically.

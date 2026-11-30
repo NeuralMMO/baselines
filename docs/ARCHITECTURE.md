@@ -1,26 +1,25 @@
 # Architecture and API reference
 
 This is the working reference for this repository. It is written so an agent can
-make a correct change without opening the Neural MMO, PufferLib or Syllabus
+make a correct change without opening the Neural MMO or PufferLib
 sources, or most project files. When it disagrees with the code, the code wins;
 fix this file in the same commit as the fix.
 
 Pinned versions this describes:
 
-| Dependency | Version |
-| --- | --- |
-| Python | 3.10 |
-| `nmmo` | 2.1.2 |
-| `pufferlib[nmmo]` | 0.7.3 |
-| `syllabus` | `kywch/Syllabus@nmmo` |
-| `torch` | 2.x (`torch.load` defaults to `weights_only=True` from 2.6) |
+| Dependency        | Version                                                     |
+| ----------------- | ----------------------------------------------------------- |
+| Python            | 3.10                                                        |
+| `nmmo`            | 2.1.2                                                       |
+| `pufferlib[nmmo]` | 0.7.3                                                       |
+| `torch`           | 2.x (`torch.load` defaults to `weights_only=True` from 2.6) |
 
 Contents:
 
 1. [Ground rules](#1-ground-rules)
 2. [Module map and dependencies](#2-module-map-and-dependencies)
 3. [Neural MMO 2.1.2 API](#3-neural-mmo-212-api)
-4. [PufferLib and Syllabus API](#4-pufferlib-and-syllabus-api)
+4. [PufferLib API](#4-pufferlib-api)
 5. [Project modules in detail](#5-project-modules-in-detail)
 6. [End-to-end flows](#6-end-to-end-flows)
 7. [Data formats](#7-data-formats)
@@ -34,8 +33,8 @@ Contents:
 - **Run from the repository root.** `config.yaml`, curriculum pickles, eval
   files and map paths are all relative to the current working directory.
 - **No CPU training.** `train.py:20-24` calls `sys.exit` at import when CUDA is
-  unavailable. `evaluate.py` and `analysis/run_task_conditioning.py` import
-  `train`, so they inherit this. Pure logic lives in importable modules
+  unavailable. `evaluate.py` imports
+  `train`, so it inherits this. Pure logic lives in importable modules
   (`config_utils.py`, `analysis/proc_eval_result.py`, the `scripts/` tools).
   ROCm uses the same `torch.cuda` API as CUDA.
 - **Tabs, line length 100.** Ruff owns formatting; never hand-fight it.
@@ -52,24 +51,21 @@ Contents:
 
 `tach.toml` is the machine-readable version of this table. Change both together.
 
-| Module | Owns | May import |
-| --- | --- | --- |
-| `agent_zoo` | Policies, recurrent models, reward wrappers | `reinforcement_learning` (for `BaseStatWrapper`) |
-| `reinforcement_learning` | Env config, PufferLib loop, stats | `syllabus_wrapper` |
-| `syllabus_wrapper` | Syllabus task space and curricula | nothing first-party |
-| `curriculum_generation` | Task encoder, sampler, manual curricula | nothing first-party |
-| `neurips23_evaluation` | Held-out task definitions | `curriculum_generation` |
-| `analysis` | Offline result processing | `evaluate`, `train`, `train_helper` |
-| `llm_harness` | System One decision-model harness: state compiler, legal menu, questions, HTTP client, live debug view | nothing first-party |
-| `train` | Training entry point | `reinforcement_learning`, `syllabus_wrapper`, `train_helper`, `config_utils`, `torch_compat` |
-| `train_helper` | Replay and training helpers | `reinforcement_learning` |
-| `evaluate` | Evaluation entry point | `agent_zoo`, `reinforcement_learning`, `train`, `torch_compat` |
-| `config_utils` | Pure config merging | nothing |
-| `torch_compat` | `torch.load` compatibility shim | nothing |
+| Module                   | Owns                                                                                                   | May import                                                               |
+| ------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `agent_zoo`              | Policies, recurrent models, reward wrappers                                                            | `reinforcement_learning` (for `BaseStatWrapper`)                         |
+| `reinforcement_learning` | Env config, PufferLib loop, stats                                                                      | nothing first-party                                                      |
+| `curriculum_generation`  | Task encoder, sampler, manual curricula                                                                | nothing first-party                                                      |
+| `neurips23_evaluation`   | Held-out task definitions                                                                              | `curriculum_generation`                                                  |
+| `analysis`               | Offline result processing                                                                              | `evaluate`, `train`, `train_helper`                                      |
+| `llm_harness`            | System One decision-model harness: state compiler, legal menu, questions, HTTP client, live debug view | nothing first-party                                                      |
+| `train`                  | Training entry point                                                                                   | `reinforcement_learning`, `train_helper`, `config_utils`, `torch_compat` |
+| `train_helper`           | Replay and training helpers                                                                            | `reinforcement_learning`                                                 |
+| `evaluate`               | Evaluation entry point                                                                                 | `agent_zoo`, `reinforcement_learning`, `train`, `torch_compat`           |
+| `config_utils`           | Pure config merging                                                                                    | nothing                                                                  |
+| `torch_compat`           | `torch.load` compatibility shim                                                                        | nothing                                                                  |
 
-There are no cycles. `make_env_creator` is injected into
-`syllabus_wrapper.make_syllabus_env_creator` to break the former cycle with
-`reinforcement_learning.environment`. Inspect with `.venv/bin/tach show --web`.
+There are no cycles. Inspect with `.venv/bin/tach show --web`.
 
 ```
 config.yaml ──> config_utils.merge_config ──> train.py ──> environment.make_env_creator
@@ -77,7 +73,6 @@ config.yaml ──> config_utils.merge_config ──> train.py ──> environme
                                                   │              ├─> agent_zoo policy
                                                   │              └─> reward wrapper
 manual_curriculum.py ──> task_encoder ──> pickle ──> nmmo AgentTraining ──> env tasks
-syllabus_wrapper.py ──> TaskSpace(200) ──> SequentialCurriculum ──> env tasks
 train.py ──> train_helper ──> clean_pufferl ──> checkpoints / replay
 evaluate.py ──> policies/*.json ──> analysis/proc_eval_result.py ──> score TSVs
 ```
@@ -114,15 +109,15 @@ computed and are not stored in `_data`.
 
 Key methods:
 
-| Method | Behavior |
-| --- | --- |
-| `set(k, v)` | Set an attribute; asserts `env_initialized is False`. Any key is accepted. |
-| `override(**kwargs)` | Assert each key exists, then `set`. |
-| `set_for_episode(k, v)` | Temporary change; refuses `OBS_ATTRS` and `IMMUTABLE_ATTRS`, cannot enable a system disabled at init. |
-| `reset()` | Restore all episode-only changes. |
-| `items()`, `keys()`, `values()`, `__iter__()` | Iterate `_data`. |
-| `original` | The original `_data` dict (used in replay metadata). |
-| `enabled_systems`, `system_states` | Enabled systems and one-hot list over `GAME_SYSTEMS`. |
+| Method                                        | Behavior                                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `set(k, v)`                                   | Set an attribute; asserts `env_initialized is False`. Any key is accepted.                            |
+| `override(**kwargs)`                          | Assert each key exists, then `set`.                                                                   |
+| `set_for_episode(k, v)`                       | Temporary change; refuses `OBS_ATTRS` and `IMMUTABLE_ATTRS`, cannot enable a system disabled at init. |
+| `reset()`                                     | Restore all episode-only changes.                                                                     |
+| `items()`, `keys()`, `values()`, `__iter__()` | Iterate `_data`.                                                                                      |
+| `original`                                    | The original `_data` dict (used in replay metadata).                                                  |
+| `enabled_systems`, `system_states`            | Enabled systems and one-hot list over `GAME_SYSTEMS`.                                                 |
 
 `GAME_SYSTEMS = ["TERRAIN", "RESOURCE", "COMBAT", "NPC", "PROGRESSION",
 "ITEM", "EQUIPMENT", "PROFESSION", "EXCHANGE", "COMMUNICATION"]`. A system whose
@@ -135,11 +130,11 @@ Resource/Profession, Combat for NPC, Item for Equipment/Profession/Exchange.
 
 Presets:
 
-| Preset | `PATH_MAPS` | `PLAYER_N` | `MAP_SIZE` | `MAP_CENTER` | `NPC_N` | `HORIZON` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `Small` | `maps/small` | 64 | 64 | 32 | 32 | 128 |
-| `Medium` | `maps/medium` | 128 | 160 | 128 | 128 | 1024 |
-| `Large` | `maps/large` | 1024 | 1056 | 1024 | 1024 | 8192 |
+| Preset   | `PATH_MAPS`   | `PLAYER_N` | `MAP_SIZE` | `MAP_CENTER` | `NPC_N` | `HORIZON` |
+| -------- | ------------- | ---------- | ---------- | ------------ | ------- | --------- |
+| `Small`  | `maps/small`  | 64         | 64         | 32           | 32      | 128       |
+| `Medium` | `maps/medium` | 128        | 160        | 128          | 128     | 1024      |
+| `Large`  | `maps/large`  | 1024       | 1056       | 1024         | 1024    | 8192      |
 
 Important base defaults: `MAX_HORIZON=2**15-1`, `HORIZON=1024`,
 `TASK_EMBED_DIM=4096`, `PROVIDE_ACTION_TARGETS=True`,
@@ -151,38 +146,38 @@ Important base defaults: `MAX_HORIZON=2**15-1`, `HORIZON=1024`,
 
 Useful mixin defaults:
 
-| Mixin | Defaults you may need |
-| --- | --- |
-| `Terrain` | `TERRAIN_FLIP_SEED=False`, thresholds Void 0.0, Water .30, Grass .70, Foilage .85 |
-| `Resource` | `RESOURCE_BASE=100`, depletion 5, starvation 10, dehydration 10, `RESOURCE_RESILIENT_POPULATION=0` |
-| `Combat` | `COMBAT_SPAWN_IMMUNITY=20`, melee/range/mage damage 10, reach 3 |
-| `Progression` | `PROGRESSION_LEVEL_MAX=10`, combat XP scale 6, ammunition 15, consumable 30 |
-| `NPC` | `NPC_N=None`, spawn aggressive .80, neutral .50, passive .00, level 1-10 |
-| `Item` | `ITEM_N=17`, `ITEM_INVENTORY_CAPACITY=12` |
-| `Equipment` | weapon base/level damage 5/5, ammunition 5/10, tool defense 15 |
-| `Profession` | capacities 1; respawns tree .105, ore .10, crystal .10, herb .02, fish .02 |
-| `Exchange` | `MARKET_N_OBS=384`, `PRICE_N_OBS=99`, listing duration 3 |
+| Mixin         | Defaults you may need                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| `Terrain`     | `TERRAIN_FLIP_SEED=False`, thresholds Void 0.0, Water .30, Grass .70, Foilage .85                  |
+| `Resource`    | `RESOURCE_BASE=100`, depletion 5, starvation 10, dehydration 10, `RESOURCE_RESILIENT_POPULATION=0` |
+| `Combat`      | `COMBAT_SPAWN_IMMUNITY=20`, melee/range/mage damage 10, reach 3                                    |
+| `Progression` | `PROGRESSION_LEVEL_MAX=10`, combat XP scale 6, ammunition 15, consumable 30                        |
+| `NPC`         | `NPC_N=None`, spawn aggressive .80, neutral .50, passive .00, level 1-10                           |
+| `Item`        | `ITEM_N=17`, `ITEM_INVENTORY_CAPACITY=12`                                                          |
+| `Equipment`   | weapon base/level damage 5/5, ammunition 5/10, tool defense 15                                     |
+| `Profession`  | capacities 1; respawns tree .105, ore .10, crystal .10, herb .02, fish .02                         |
+| `Exchange`    | `MARKET_N_OBS=384`, `PRICE_N_OBS=99`, listing duration 3                                           |
 
 **What this project sets** (`reinforcement_learning/environment.py:28-49`,
 `evaluate.py:48-76`, `config.yaml`):
 
-| Config key | Training source | Meaning / trap |
-| --- | --- | --- |
-| `PROVIDE_ACTION_TARGETS` | `True` | Adds `ActionTargets` masks to observations |
-| `PROVIDE_NOOP_ACTION_TARGET` | `True` | Adds one extra no-op index at the **end** of target spaces |
-| `MAP_FORCE_GENERATION` | `env.map_force_generation` | `False` in config, so existing maps are reused |
-| `PLAYER_N` | `env.num_agents` | default 128; agent IDs are 1..128 |
-| `HORIZON` | `env.max_episode_length` | default 1024 |
-| `MAP_N` | `env.num_maps` | default 256 |
-| `PLAYER_DEATH_FOG` | `env.death_fog_tick` | **Inert.** nmmo reads `DEATH_FOG_ONSET`; `set()` accepts arbitrary keys silently. |
-| `PATH_MAPS` | `f"{env.maps_path}/{env.map_size}/"` | e.g. `maps/train/128/` |
-| `MAP_CENTER` | `env.map_size` (128) | `MAP_SIZE` stays 160, so `MAP_BORDER=(160-128)//2=16` |
-| `NPC_N` | `env.num_npcs` (256) | |
-| `TASK_EMBED_DIM` | `env.task_size` (2048) | Must equal pickle embedding width |
-| `RESOURCE_RESILIENT_POPULATION` | `env.resilient_population` (0.2) | |
-| `COMBAT_SPAWN_IMMUNITY` | `env.spawn_immunity` (20) | |
-| `GAME_PACKS` | `[(ng.AgentTraining, 1)]` | Selects curriculum sampling each episode |
-| `CURRICULUM_FILE_PATH` | `env.curriculum_file_path` | dill-loaded at Env init |
+| Config key                      | Training source                      | Meaning / trap                                                                    |
+| ------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `PROVIDE_ACTION_TARGETS`        | `True`                               | Adds `ActionTargets` masks to observations                                        |
+| `PROVIDE_NOOP_ACTION_TARGET`    | `True`                               | Adds one extra no-op index at the **end** of target spaces                        |
+| `MAP_FORCE_GENERATION`          | `env.map_force_generation`           | `False` in config, so existing maps are reused                                    |
+| `PLAYER_N`                      | `env.num_agents`                     | default 128; agent IDs are 1..128                                                 |
+| `HORIZON`                       | `env.max_episode_length`             | default 1024                                                                      |
+| `MAP_N`                         | `env.num_maps`                       | default 256                                                                       |
+| `PLAYER_DEATH_FOG`              | `env.death_fog_tick`                 | **Inert.** nmmo reads `DEATH_FOG_ONSET`; `set()` accepts arbitrary keys silently. |
+| `PATH_MAPS`                     | `f"{env.maps_path}/{env.map_size}/"` | e.g. `maps/train/128/`                                                            |
+| `MAP_CENTER`                    | `env.map_size` (128)                 | `MAP_SIZE` stays 160, so `MAP_BORDER=(160-128)//2=16`                             |
+| `NPC_N`                         | `env.num_npcs` (256)                 |                                                                                   |
+| `TASK_EMBED_DIM`                | `env.task_size` (2048)               | Must equal pickle embedding width                                                 |
+| `RESOURCE_RESILIENT_POPULATION` | `env.resilient_population` (0.2)     |                                                                                   |
+| `COMBAT_SPAWN_IMMUNITY`         | `env.spawn_immunity` (20)            |                                                                                   |
+| `GAME_PACKS`                    | `[(ng.AgentTraining, 1)]`            | Selects curriculum sampling each episode                                          |
+| `CURRICULUM_FILE_PATH`          | `env.curriculum_file_path`           | dill-loaded at Env init                                                           |
 
 `EvalConfig` additionally sets `TASK_EMBED_DIM=2048`, `PLAYER_N=128`,
 `HORIZON=1024`, `NPC_N=256`, `RESOURCE_RESILIENT_POPULATION=0`,
@@ -211,7 +206,7 @@ agent, `_dummy_task_embedding = zeros(TASK_EMBED_DIM, float16)`, a
 
 Task selection at reset, in precedence order:
 
-1. `make_task_fn()` result (used by `SyllabusTaskWrapper.reset`).
+1. `make_task_fn()` result.
 2. explicit `game`.
 3. curriculum file or `GAME_PACKS`: sample a game by `sampling_weight`, use
    its tasks.
@@ -235,17 +230,17 @@ reward −1 by default (`assign_dead_reward=True`).
 
 `gym.spaces.Dict` with the same keys for every agent:
 
-| Key | Shape / dtype | Notes |
-| --- | --- | --- |
-| `CurrentTick` | scalar `Discrete(MAX_HORIZON)` | |
-| `AgentId` | scalar `Discrete(PLAYER_N+1)` | IDs are 1..PLAYER_N |
-| `Task` | `(TASK_EMBED_DIM,)` float16 | zero when no task |
-| `Tile` | `(225, 3[+1])` int16 | columns row, col, material id; +1 fog column iff `PROVIDE_DEATH_FOG_OBS` |
-| `Entity` | `(100, 31)` int16 | all 31 `EntityState` columns |
-| `Inventory` | `(12, 16)` int16 | only with Item system |
-| `Market` | `(384, 16)` int16 | only with Exchange system |
-| `Communication` | `(32, 4)` int16 | disabled in this project |
-| `ActionTargets` | nested `Box(0,1,(n,),int8)` | dict of masks, only with `PROVIDE_ACTION_TARGETS` |
+| Key             | Shape / dtype                  | Notes                                                                    |
+| --------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `CurrentTick`   | scalar `Discrete(MAX_HORIZON)` |                                                                          |
+| `AgentId`       | scalar `Discrete(PLAYER_N+1)`  | IDs are 1..PLAYER_N                                                      |
+| `Task`          | `(TASK_EMBED_DIM,)` float16    | zero when no task                                                        |
+| `Tile`          | `(225, 3[+1])` int16           | columns row, col, material id; +1 fog column iff `PROVIDE_DEATH_FOG_OBS` |
+| `Entity`        | `(100, 31)` int16              | all 31 `EntityState` columns                                             |
+| `Inventory`     | `(12, 16)` int16               | only with Item system                                                    |
+| `Market`        | `(384, 16)` int16              | only with Exchange system                                                |
+| `Communication` | `(32, 4)` int16                | disabled in this project                                                 |
+| `ActionTargets` | nested `Box(0,1,(n,),int8)`    | dict of masks, only with `PROVIDE_ACTION_TARGETS`                        |
 
 Reward wrappers mutate `ActionTargets` in place to forbid actions. All-zero
 entries mean the action is disallowed.
@@ -254,16 +249,16 @@ entries mean the action is disallowed.
 
 `gym.spaces.Dict` keyed by action class name. With this project's systems:
 
-| Action | Fields | Size |
-| --- | --- | --- |
-| `Move` | `Direction` | 5 (N, S, E, W, Stay) |
-| `Attack` | `Style`, `Target` | 3, `PLAYER_N_OBS + noop` |
-| `Use` | `InventoryItem` | `INVENTORY_N_OBS + noop` |
-| `Give` | `InventoryItem`, `Target` | same |
-| `Destroy` | `InventoryItem` | same |
-| `Sell` | `InventoryItem`, `Price` | same, 99 |
-| `Buy` | `MarketItem` | 384 + noop |
-| `GiveGold` | `Price`, `Target` | 99, 100 + noop |
+| Action     | Fields                    | Size                     |
+| ---------- | ------------------------- | ------------------------ |
+| `Move`     | `Direction`               | 5 (N, S, E, W, Stay)     |
+| `Attack`   | `Style`, `Target`         | 3, `PLAYER_N_OBS + noop` |
+| `Use`      | `InventoryItem`           | `INVENTORY_N_OBS + noop` |
+| `Give`     | `InventoryItem`, `Target` | same                     |
+| `Destroy`  | `InventoryItem`           | same                     |
+| `Sell`     | `InventoryItem`, `Price`  | same, 99                 |
+| `Buy`      | `MarketItem`              | 384 + noop               |
+| `GiveGold` | `Price`, `Target`         | 99, 100 + noop           |
 
 `noop = 1 if PROVIDE_NOOP_ACTION_TARGET else 0`; the no-op index is the last
 one. Policies emit 12 logits in this fixed order (from `ModuleDict` insertion):
@@ -322,8 +317,7 @@ Task(
 
 - `compute_rewards(gs) -> (rewards, infos)`; each info has `task_spec`,
   `reward`, `progress`, `completed`.
-- `_map_progress_to_reward` gives **delta** progress; once complete it returns
-  0. `OngoingTask` overrides this to give **absolute** progress every tick.
+- `_map_progress_to_reward` gives **delta** progress; once complete it returns 0. `OngoingTask` overrides this to give **absolute** progress every tick.
 - `reward_signal_count`, `_max_progress`, `completed_tick` are recorded and
   surfaced by `BaseStatWrapper`.
 - `progress_info` supplies the fields used by replay generation.
@@ -335,29 +329,29 @@ are clamped to [0, 1], with 1 meaning complete.
 
 Predicates used by this project (signature `(gs, subject, ...)`):
 
-| Predicate | Semantics |
-| --- | --- |
-| `norm(x)` | clamp to [0, 1] |
-| `TickGE(num_tick)` | `tick / (num_tick or HORIZON)` |
-| `StayAlive` | all subjects have health > 0 |
-| `AllDead` | `1 - fraction alive` |
-| `CanSeeTile(tile_type)` | any subject sees material `tile_type.index` |
-| `CanSeeAgent(target)` / `CanSeeGroup(target)` | target id(s) visible |
-| `OccupyTile(row, col)` | any subject at that tile |
-| `DistanceTraveled(dist)` | total distance / dist |
-| `AttainSkill(skill, level, num_agent)` | mean skill level progress |
-| `GainExperience(skill, experience, num_agent)` | mean skill XP progress |
-| `CountEvent(event, N)` | count of `subject.event.<EVENT>` / N |
-| `ScoreHit(combat_style, N)` | hits with that style / N |
-| `DefeatEntity(agent_type, level, num_agent)` | kills of players/npcs at level |
-| `HoardGold(amount)` / `EarnGold(amount)` / `SpendGold(amount)` / `MakeProfit(amount)` | gold progress |
-| `InventorySpaceGE(space)` | every inventory has >= space free |
-| `OwnItem(item, level, quantity)` / `EquipItem(item, level, num_agent)` | item ownership/equipping |
-| `FullyArmed(combat_style, level, num_agent)` | hat/top/bottom + weapon/ammo |
-| `ConsumeItem` / `HarvestItem` / `FireAmmo` / `ListItem` / `BuyItem(item, level, quantity)` | event counts |
-| `ProgressTowardCenter` / `SeizeTile(row, col, num_ticks)` / `SeizeCenter` / `SeizeQuadCenter` | position goals |
-| `AllMembersWithinRange(dist)` / `ProtectLeader(protect, destroy)` | group goals |
-| `CheckAgentStatus(target, status)` | fraction of targets alive/dead |
+| Predicate                                                                                     | Semantics                                   |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `norm(x)`                                                                                     | clamp to [0, 1]                             |
+| `TickGE(num_tick)`                                                                            | `tick / (num_tick or HORIZON)`              |
+| `StayAlive`                                                                                   | all subjects have health > 0                |
+| `AllDead`                                                                                     | `1 - fraction alive`                        |
+| `CanSeeTile(tile_type)`                                                                       | any subject sees material `tile_type.index` |
+| `CanSeeAgent(target)` / `CanSeeGroup(target)`                                                 | target id(s) visible                        |
+| `OccupyTile(row, col)`                                                                        | any subject at that tile                    |
+| `DistanceTraveled(dist)`                                                                      | total distance / dist                       |
+| `AttainSkill(skill, level, num_agent)`                                                        | mean skill level progress                   |
+| `GainExperience(skill, experience, num_agent)`                                                | mean skill XP progress                      |
+| `CountEvent(event, N)`                                                                        | count of `subject.event.<EVENT>` / N        |
+| `ScoreHit(combat_style, N)`                                                                   | hits with that style / N                    |
+| `DefeatEntity(agent_type, level, num_agent)`                                                  | kills of players/npcs at level              |
+| `HoardGold(amount)` / `EarnGold(amount)` / `SpendGold(amount)` / `MakeProfit(amount)`         | gold progress                               |
+| `InventorySpaceGE(space)`                                                                     | every inventory has >= space free           |
+| `OwnItem(item, level, quantity)` / `EquipItem(item, level, num_agent)`                        | item ownership/equipping                    |
+| `FullyArmed(combat_style, level, num_agent)`                                                  | hat/top/bottom + weapon/ammo                |
+| `ConsumeItem` / `HarvestItem` / `FireAmmo` / `ListItem` / `BuyItem(item, level, quantity)`    | event counts                                |
+| `ProgressTowardCenter` / `SeizeTile(row, col, num_ticks)` / `SeizeCenter` / `SeizeQuadCenter` | position goals                              |
+| `AllMembersWithinRange(dist)` / `ProtectLeader(protect, destroy)`                             | group goals                                 |
+| `CheckAgentStatus(target, status)`                                                            | fraction of targets alive/dead              |
 
 `GameState` is frozen and snapshots entity/item/event tables plus indices;
 `GameStateGenerator(realm, config).generate(realm, obs)` builds it. Predicates
@@ -376,9 +370,8 @@ TaskSpec.eval_fn source + kwargs
   -> Env.reset writes task.embedding into obs[a]["Task"]
 ```
 
-`TASK_EMBED_DIM` must match the pickle. The 1.3B DeepSeek checkpoint gives 2048;
-`custom_curriculum_with_embedding.pkl` has 4096 and will break the default
-`Linear(2048, 256)` task encoder.
+`TASK_EMBED_DIM` must match the pickle. The 1.3B DeepSeek checkpoint gives 2048,
+matching the default `Linear(2048, 256)` task encoder.
 
 ### 3.6 Entity, material, item and skill IDs
 
@@ -476,23 +469,23 @@ non-negative ints.
 
 ---
 
-## 4. PufferLib and Syllabus API
+## 4. PufferLib API
 
 ### 4.1 PufferLib 0.7.3
 
-| Symbol | Use here |
-| --- | --- |
-| `pufferlib.namespace(**kwargs)` | Dict accessed with attributes; `train.py` builds one per config section. |
-| `pufferlib.emulation.PettingZooPufferEnv(env=...)` | Final wrapper in `make_env_creator`; exposes `unpack_batched_obs`, spaces, `agents`. |
-| `pufferlib.vectorization.Serial` / `Multiprocessing` | `env_creator, env_args, env_kwargs, num_envs, envs_per_worker, envs_per_batch, env_pool, mask_agents`. |
-| `pufferlib.frameworks.cleanrl.Policy(policy)` | Non-recurrent wrapper; returns 4 values. |
-| `pufferlib.frameworks.cleanrl.RecurrentPolicy(policy)` | LSTM wrapper; `get_action_and_value(x, state, action)` → `(action, logprob, entropy, value, state)`. |
-| `pufferlib.models.Policy` | Base for project policies; implement `encode_observations(flat_obs)` and `decode_actions(hidden, lookup)`. |
-| `pufferlib.models.RecurrentWrapper(input_size, hidden_size, num_layers)` | Base for project `Recurrent` classes. |
-| `pufferlib.policy_pool.PolicyPool` | Multi-policy sampling in eval/replay. |
-| `pp.get_policy_names(path)` | List checkpoint stems in a policy directory. |
-| `pp.create_kernel(agents, num_policies, shuffle_with_seed=seed)` | Policy-to-agent assignment kernel. |
-| `pp.AllPolicySelector(seed)` | Selects all policies. |
+| Symbol                                                                   | Use here                                                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `pufferlib.namespace(**kwargs)`                                          | Dict accessed with attributes; `train.py` builds one per config section.                                   |
+| `pufferlib.emulation.PettingZooPufferEnv(env=...)`                       | Final wrapper in `make_env_creator`; exposes `unpack_batched_obs`, spaces, `agents`.                       |
+| `pufferlib.vectorization.Serial` / `Multiprocessing`                     | `env_creator, env_args, env_kwargs, num_envs, envs_per_worker, envs_per_batch, env_pool, mask_agents`.     |
+| `pufferlib.frameworks.cleanrl.Policy(policy)`                            | Non-recurrent wrapper; returns 4 values.                                                                   |
+| `pufferlib.frameworks.cleanrl.RecurrentPolicy(policy)`                   | LSTM wrapper; `get_action_and_value(x, state, action)` → `(action, logprob, entropy, value, state)`.       |
+| `pufferlib.models.Policy`                                                | Base for project policies; implement `encode_observations(flat_obs)` and `decode_actions(hidden, lookup)`. |
+| `pufferlib.models.RecurrentWrapper(input_size, hidden_size, num_layers)` | Base for project `Recurrent` classes.                                                                      |
+| `pufferlib.policy_pool.PolicyPool`                                       | Multi-policy sampling in eval/replay.                                                                      |
+| `pp.get_policy_names(path)`                                              | List checkpoint stems in a policy directory.                                                               |
+| `pp.create_kernel(agents, num_policies, shuffle_with_seed=seed)`         | Policy-to-agent assignment kernel.                                                                         |
+| `pp.AllPolicySelector(seed)`                                             | Selects all policies.                                                                                      |
 
 `clean_pufferl.create(...)` returns a namespace with `config, pool, agent,
 uncompiled_agent, optimizer, policy_pool, exp_name, wandb, next_lstm_state,
@@ -520,29 +513,9 @@ unroll_nested_dict(d)  # one-level flatten with "/"
 Checkpoints are `torch.save(uncompiled_agent, "<data_dir>/<exp>/model_<update:06d>.pt")`;
 trainer state is `trainer_state.pt` written atomically via `.tmp` + rename.
 
-### 4.2 Syllabus
-
-```python
-TaskSpace(gym_space: Space | int, tasks=None)
-  # encode/decode, add_task, sample, contains, count_tasks, num_tasks, seed
-SequentialCurriculum(curriculum_list, stopping_conditions, *args,
-                     return_buffer_size=1000, **kwargs)
-  # update, sample, check_stopping_conditions, log_metrics, num_tasks
-MultiagentSharedCurriculumWrapper(curriculum, possible_agents, *args, **kwargs)
-make_multiprocessing_curriculum(curriculum, **kwargs)
-PettingZooTaskWrapper(env)
-  # change_task, get_current_task, reset, step, observation_space, action_space
-PettingZooMultiProcessingSyncWrapper(env, components, update_on_step=True,
-    batch_size=100, buffer_size=2, task_space=None, global_task_completion=None)
-```
-
-`TaskSpace(200)` encodes task indices 0..199. `SyllabusTaskWrapper` uses a fixed
-50-task sequential list in five stages of ten, with stopping condition
-`"episode_return>=0.75&episodes>=20000"` for the first four stages. Its reset
-consumes `new_task`, builds `make_task_from_spec(env.possible_agents,
-[spec] * N)` and passes `make_task_fn=lambda: self.task_fn` into `env.reset`.
-The multiprocessing wrapper is created with `update_on_step=False` and
-`task_space=env.task_space`.
+The Syllabus integration that used to be described here was removed on
+2026-11-29; `docs/SYLLABUS.md` preserves how it worked and how to adapt the
+same curriculum mechanism to fine-tuning decision models.
 
 ---
 
@@ -553,20 +526,20 @@ The multiprocessing wrapper is created with `update_on_step=False` and
 Import-time GPU gate at L20-24. Constants `DEBUG=False`,
 `BASELINE_CURRICULUM="curriculum_generation/curriculum_with_embedding.pkl"`.
 
-| Symbol | Behavior |
-| --- | --- |
-| `load_from_config(agent, debug=False)` L31 | Opens `config.yaml` from CWD, returns `pufferlib.namespace(**merge_config(...))`. |
-| `get_init_args(fn)` L37 | Constructor defaults except `self, env, policy, agent_id, is_multiagent, *args, **kwargs`. |
-| `setup_agent(module_name)` L56 | Imports `agent_zoo.<name>`, finds `Recurrent`, defines `agent_creator(env, args)` → Policy → optional Recurrent → cleanrl wrapper → `.to(device)`. Returns `(module, creator, init_args)`. |
+| Symbol                                          | Behavior                                                                                                                                                                                              |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `load_from_config(agent, debug=False)` L31      | Opens `config.yaml` from CWD, returns `pufferlib.namespace(**merge_config(...))`.                                                                                                                     |
+| `get_init_args(fn)` L37                         | Constructor defaults except `self, env, policy, agent_id, is_multiagent, *args, **kwargs`.                                                                                                            |
+| `setup_agent(module_name)` L56                  | Imports `agent_zoo.<name>`, finds `Recurrent`, defines `agent_creator(env, args)` → Policy → optional Recurrent → cleanrl wrapper → `.to(device)`. Returns `(module, creator, init_args)`.            |
 | `combine_config_args(parser, args, config)` L84 | Generates `--<section>.<key>` flags from YAML values; `True` → `--<section>.no_<key>` with `store_false`, `False` → `store_true`, others use `type(type(value))`. Strictly re-parses argv at the end. |
-| `update_args(args, mode=None)` L110 | Sets `track`, `env.curriculum_file_path`, resolves vectorization, adjusts eval/replay settings. |
+| `update_args(args, mode=None)` L110             | Sets `track`, `env.curriculum_file_path`, resolves vectorization, adjusts eval/replay settings.                                                                                                       |
 
 CLI: `-m/--mode` (train/sweep/replay), `-a/--agent`, `-n/--exp-name`,
-`-p/--eval-model-path`, `-c/--curriculum`, `-t/--task-to-assign`, `--syllabus`,
+`-p/--eval-model-path`, `-c/--curriculum`, `-t/--task-to-assign`,
 `--vectorization` (serial/multiprocessing/ray), `--no-recurrence`, `--no-track`,
 `--debug`, plus generated config flags. Main sequence L157-249: parse → load
 config → setup agent → merge constructor defaults → generate CLI flags →
-`update_args` → env creation (syllabus branch at L229) → exp name → dispatch to
+`update_args` → env creation → exp name → dispatch to
 `train` / `sweep` / `generate_replay`.
 
 ### 5.2 `evaluate.py` (entry point)
@@ -591,20 +564,17 @@ workaround. `run` writes `<prefix>_<seed>.json`. CLI: positional
 
 Import-time `CUBLAS_WORKSPACE_CONFIG=":4096:8"`.
 
-| Function | Behavior |
-| --- | --- |
-| `init_wandb(args, resume=True)` L20 | Asserts project/entity; logs all config sections. |
-| `train(args, env_creator, agent_creator, syllabus=None)` L48 | `clean_pufferl.create` then loop `evaluate`, `train`, `syllabus.log_metrics(wandb, step=global_step)` until done. |
-| `sweep(args, env_creator, agent_creator)` L71 | WandB sweep, 20 agents. |
+| Function                                                                                             | Behavior                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `init_wandb(args, resume=True)` L20                                                                  | Asserts project/entity; logs all config sections.                                                                                                                                                                                                                                                                                                               |
+| `train(args, env_creator, agent_creator)` L48                                                        | `clean_pufferl.create` then loop `evaluate`, `train` until done.                                                                                                                                                                                                                                                                                                |
+| `sweep(args, env_creator, agent_creator)` L71                                                        | WandB sweep, 20 agents.                                                                                                                                                                                                                                                                                                                                         |
 | `generate_replay(args, env_creator, agent_creator, stop_when_all_complete_task=True, seed=None)` L91 | Forces 1 env, eval mode; loads `args.curriculum` with dill, applies a task via `make_task_from_spec`, `nmmo_env.tasks = tasks`, `_map_task_to_agent()`, then `obs[agent_id].gym_obs.reset(embedding)`; runs the policy with `torch.no_grad()` and saves `<save_dir>/replay_seed_<seed>_...`. The `stop_when_all_complete_task` argument is accepted but unused. |
 
 ### 5.4 `reinforcement_learning/environment.py`
 
-`Config` mixins and fields are in §3.1. `make_env_creator(reward_wrapper_cls,
-syllabus_wrapper=False, syllabus=None)` wraps in this order: `nmmo.Env` →
-reward wrapper → `SyllabusTaskWrapper` (optional) →
-`PettingZooMultiProcessingSyncWrapper` (when syllabus object given) →
-`PettingZooPufferEnv`.
+`Config` mixins and fields are in §3.1. `make_env_creator(reward_wrapper_cls)`
+wraps in this order: `nmmo.Env` → reward wrapper → `PettingZooPufferEnv`.
 
 ### 5.5 `reinforcement_learning/stat_wrapper.py`
 
@@ -629,23 +599,7 @@ Copied from PufferLib 0.7. **Do not reformat or modernize.** Public API in §4.1
 torch >= 2.6 checkpoint loading requires both `torch_compat.py` and
 `torch.serialization.add_safe_globals` at L25; removing either breaks loads.
 
-### 5.7 `syllabus_wrapper.py`
-
-`make_syllabus_env_creator(args, agent_module, make_env_creator)` injects the
-env factory (no `reinforcement_learning` import), builds a sample env, reads the
-class-level `task_space = TaskSpace(200)`, builds `SequentialCurriculum`, wraps
-`MultiagentSharedCurriculumWrapper` and `make_multiprocessing_curriculum`,
-returns `(curriculum, env_creator)`. Agent calls on the curriculum:
-`curriculum.log_metrics(wandb, step=...)` and `curriculum.get_components()`.
-
-`create_sequential_curriculum(task_space)` stages: 0-9, 10-19, 20-29, 30-39,
-40-49. `create_basic_tasks(unit_count)` returns ten specs (TickGE plus nine
-CountEvent goals). `SyllabusTaskWrapper(PettingZooTaskWrapper)` keeps
-`task_list` of 50 specs, `task`, `task_fn`; its `reset(**kwargs)` is the task
-assignment entry point. `_create_testing_task_list` is a large unused list
-(complexity 79, ruff-exempted). `change_task` is a `pass` stub.
-
-### 5.8 `curriculum_generation/`
+### 5.7 `curriculum_generation/`
 
 `TaskEncoder(checkpoint, context, batch_size=2, tmp_file_path="tmp_task_encoder.pkl")`:
 loads a HF CausalLM, embeds prompts from `eval_fn` source and kwargs, mean of
@@ -664,28 +618,25 @@ training**; a standalone utility.
 
 `manual_curriculum.py` builds `curriculum: list[TaskSpec]` at import (1298
 specs) using the predicates in §3.5 and module constants `EVENT_NUMBER_GOAL`,
-`STAY_ALIVE_GOAL`, `LEVEL_GOAL`, `TOOL_FOR_SKILL`. `curriculum_tutorial.py` is a
-10-task teaching example. `check_task_spec` validates all specs.
+`STAY_ALIVE_GOAL`, `LEVEL_GOAL`, `TOOL_FOR_SKILL`. `check_task_spec` validates
+all specs.
 
-### 5.9 `agent_zoo/`
+### 5.8 `agent_zoo/`
 
 Every package exports `Policy`, `Recurrent`, `RewardWrapper`. Policies subclass
 `pufferlib.models.Policy` with `encode_observations` and `decode_actions`;
 `Recurrent` subclasses `pufferlib.models.RecurrentWrapper`; reward wrappers
 subclass `BaseStatWrapper`.
 
-| Agent | Observation concat | LSTM layers | Notable behavior |
-| --- | --- | --- | --- |
-| `neurips23_start_kit` | 6×256 (tile, self, players, items, market, task) | 1 | Hardcoded `.cuda()` in `PlayerEncoder`; tracks sell price in obs |
-| `takeru` | 5×256 (tile, self, inventory, market, task) | 0 | Greedy eval logits via module global `EVAL_MODE`; masks give actions |
-| `yaofeng` | 5×256 | 2 | Orthogonal init, ResNet tile encoder, masks dangerous NPCs, rich shaping |
-| `hybrid` | takeru policy + takeru Recurrent + yaofeng RewardWrapper | config sets 1 | Composed by re-export in `hybrid.py` |
+| Agent                 | Observation concat                               | LSTM layers | Notable behavior                                                 |
+| --------------------- | ------------------------------------------------ | ----------- | ---------------------------------------------------------------- |
+| `neurips23_start_kit` | 6×256 (tile, self, players, items, market, task) | 1           | Hardcoded `.cuda()` in `PlayerEncoder`; tracks sell price in obs |
 
 All decoders emit the 12 heads in §3.4 with -1e9 masking. `task_size=2048`
 default. Reward wrappers read entity/resources/event state and adjust logits or
-rewards; all custom rewards are disabled under `--syllabus`.
+rewards.
 
-### 5.10 `neurips23_evaluation/` and `analysis/`
+### 5.9 `neurips23_evaluation/` and `analysis/`
 
 `heldout_evaluation_task.py` (63 specs) and `sample_evaluation_task.py` (24)
 build curricula offline and overwrite their pickles when run as scripts.
@@ -699,11 +650,7 @@ writes `score_summary.tsv`, `score_task_summary.tsv`,
 `score_by_task_seed.tsv`. Weighting uses substring matches over
 `WEIGHT_DICT`, so insertion order matters.
 
-`analysis/proc_task_cond_result.py`: reads replay `.metadata.pkl` with dill,
-writes `task_conditioning.tsv` to CWD. `run_task_conditioning.py` is a replay
-driver for a single held-out task.
-
-### 5.11 Helpers
+### 5.10 Helpers
 
 - `config_utils.merge_config(config, agent, debug=False)` — pure; precedence
   defaults < agent < debug; missing agent raises `KeyError`.
@@ -721,14 +668,14 @@ driver for a single held-out task.
    defaults into config.
 3. Generate one CLI flag per config key; re-parse argv strictly.
 4. `update_args`: tracking, vectorization class, eval/replay adjustments.
-5. Build env creator: with `--syllabus`, create curriculum and disable custom
-   reward; otherwise set curriculum file path.
+5. Build env creator: `environment.make_env_creator` with the agent's reward
+   wrapper; set curriculum file path.
 6. `init_wandb` → exp name → dispatch to `train` / `sweep` / `generate_replay`.
 
 **One training step:** `clean_pufferl.evaluate(data)` collects `batch_size+1`
 transitions from `pool.recv()`, runs the policy (with LSTM state by `env_id`),
 flattens infos; `clean_pufferl.train(data)` computes GAE and PPO losses and
-saves checkpoints on interval; `syllabus.log_metrics` logs curriculum metrics.
+saves checkpoints on interval.
 
 **Replay generation:** load curriculum pickle → choose task → set
 `nmmo_env.tasks` and `_map_task_to_agent()` → reset task embedding into obs →
@@ -746,22 +693,21 @@ dill pickle → nmmo samples specs by `sampling_weight` on each reset.
 
 ## 7. Data formats
 
-| Data | Path | Format |
-| --- | --- | --- |
-| Config | `config.yaml` | Sections `wandb, debug, train, env, policy, recurrent, sweep, reward_wrapper` + per-agent overrides |
-| Train curriculum | `curriculum_generation/curriculum_with_embedding.pkl` | dill `list[TaskSpec]`, 1298 specs, embeddings `(2048,) float16` |
-| Eval curricula | `neurips23_evaluation/heldout_task_with_embedding.pkl` (63), `sample_eval_task_with_embedding.pkl` (24) | dill `list[TaskSpec]` |
-| Checkpoints | `policies/*.pt`, `runs/<exp>/model_<update:06d>.pt` | `torch.save(RecurrentPolicy)` |
-| Trainer state | `runs/<exp>/trainer_state.pt` | `optimizer_state_dict, global_step, agent_step, update, model_name[, exp_name]` |
-| Elo DB | `policies/elo.db` | SQLite `ratings(policy, elo)` |
-| Eval results | `policies/eval_<mode>_<seed>.json` | `{policy: {"length": [...], "curriculum/<name>": [float, ...]}}` |
-| Score tables | `policies/score_*.tsv` | tab-separated polars output |
-| Replay | `policies/replay_seed_<seed>_*.replay.lzma` + `.metadata.pkl` | nmmo packets + dill metadata |
-| Maps | `maps/{train,pvp_eval,pve_eval}/.../mapN/{map.npy,fractal.npy}` | map `(160,160)` int material indices; fractal float16 noise |
-| Exports | `task_embeddings.tsv`, `task_metadata.tsv`, `task_conditioning.tsv` | TSV in CWD |
+| Data             | Path                                                                                                    | Format                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Config           | `config.yaml`                                                                                           | Sections `wandb, debug, train, env, policy, recurrent, sweep, reward_wrapper` + per-agent overrides |
+| Train curriculum | `curriculum_generation/curriculum_with_embedding.pkl`                                                   | dill `list[TaskSpec]`, 1298 specs, embeddings `(2048,) float16`                                     |
+| Eval curricula   | `neurips23_evaluation/heldout_task_with_embedding.pkl` (63), `sample_eval_task_with_embedding.pkl` (24) | dill `list[TaskSpec]`                                                                               |
+| Checkpoints      | `policies/*.pt`, `runs/<exp>/model_<update:06d>.pt`                                                     | `torch.save(RecurrentPolicy)`                                                                       |
+| Trainer state    | `runs/<exp>/trainer_state.pt`                                                                           | `optimizer_state_dict, global_step, agent_step, update, model_name[, exp_name]`                     |
+| Eval results     | `policies/eval_<mode>_<seed>.json`                                                                      | `{policy: {"length": [...], "curriculum/<name>": [float, ...]}}`                                    |
+| Score tables     | `policies/score_*.tsv`                                                                                  | tab-separated polars output                                                                         |
+| Replay           | `policies/replay_seed_<seed>_*.replay.lzma` + `.metadata.pkl`                                           | nmmo packets + dill metadata                                                                        |
+| Maps             | `maps/{train,pvp_eval,pve_eval}/.../mapN/{map.npy,fractal.npy}`                                         | map `(160,160)` int material indices; fractal float16 noise                                         |
+| Exports          | `task_embeddings.tsv`, `task_metadata.tsv`                                                              | TSV in CWD                                                                                          |
 
-Note: there are two train curriculum copies (root and
-`curriculum_generation/`). `train.py` defaults to the latter; nmmo loads the
+Note: `train.py` defaults to
+`curriculum_generation/curriculum_with_embedding.pkl`; nmmo loads the
 path in `CURRICULUM_FILE_PATH`.
 
 ---
@@ -796,34 +742,32 @@ defaults produce unusable `type=NoneType` / `type=list` flags.
 
 ## 9. Gotchas
 
-1. `train.py` exits at import without CUDA; `evaluate.py` and
-   `analysis/run_task_conditioning.py` inherit it. Pure tests must not import them.
+1. `train.py` exits at import without CUDA; `evaluate.py`
+   inherits it. Pure tests must not import them.
 2. `torch_compat.py` monkeypatches `torch.load` process-wide; `clean_pufferl.py`
    also calls `add_safe_globals`; both are required for checkpoints.
 3. `train_helper.py` sets `CUBLAS_WORKSPACE_CONFIG` at import;
    `sitecustomize.py` installs rich tracebacks on every interpreter start.
-4. `takeru/policy.py::EVAL_MODE` is a mutable module global read at decode time.
-5. `SyllabusTaskWrapper.task_space` is a shared class attribute; curriculum
-   lists are populated at import time in several modules.
+4. `takeru` and `yaofeng` agent modules were removed; their checkpoints in
+   `policies/` still evaluate via the `neurips23_start_kit` architecture.
+5. Curriculum lists are populated at import time in several modules.
 6. `PLAYER_DEATH_FOG` is inert; nmmo uses `DEATH_FOG_ONSET`.
 7. `MAP_SIZE` is 160 while `MAP_CENTER` is 128; `MAP_BORDER` is 16.
 8. `TASK_EMBED_DIM` must match the pickle; the 4096-d tutorial pickle breaks the
    default 2048-d task encoder.
 9. Policies emit 12 logits in a fixed order with -1e9 masking; baseline uses
-   6×256 obs concat, takeru/yaofeng use 5×256.
+   a 6×256 obs concat.
 10. `env_pool=True` (default) may break determinism; eval/replay force it off
     because LSTM state is indexed by `env_id`.
-11. `--syllabus` disables agent custom rewards so only task progress drives
-    learning at episode end.
+11. `stat_wrapper.BaseStatWrapper` with `use_custom_reward=False` zeroes the
+    reward on episode end (the death penalty is removed); episode-end rewards
+    then come only from the curriculum task progress.
 12. `generate_replay(stop_when_all_complete_task=...)` is a no-op parameter.
 13. `combine_config_args` derives CLI types from YAML defaults; `None` and
     list defaults make those flags unusable. `train.py -m` choices omit
     `evaluate` although the code handles it.
-14. Stale/dead code: commented LLM task `exec` in `syllabus_wrapper.py`,
-    `change_task` is `pass`, `yaofeng.randomize_spawn_immunity` unimplemented,
-    `manual_curriculum.py` comment says 1609 specs but there are 1298,
-    `curriculum_tutorial.py` has a stale trainer snippet, and `scripts/slurm_*.sh`
-    reference a removed `tools.evaluate` entry point.
+14. Stale/dead code: `manual_curriculum.py` comment says 1609 specs but there
+    are 1298.
 15. `clean_pufferl.py` is copied upstream; never reformat or modernize it.
 16. Paths are CWD-relative; `config.yaml`, `EVAL_TASK_FILE`, `CURRICULUM_FILE`
     and shell scripts assume CWD = repo root.

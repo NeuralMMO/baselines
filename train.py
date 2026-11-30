@@ -9,7 +9,6 @@ import pufferlib
 import torch
 import yaml
 
-import syllabus_wrapper
 import torch_compat  # noqa: F401  (restores weights_only=False for torch.load)
 from config_utils import merge_config
 from reinforcement_learning import environment
@@ -182,7 +181,6 @@ if __name__ == "__main__":
 	# parser.add_argument(
 	#     "--test-curriculum", type=str, default=BASELINE_CURRICULUM, help="Path to curriculum file"
 	# )
-	parser.add_argument("--syllabus", action="store_true", help="Use Syllabus for curriculum")
 	# parser.add_argument('--baseline', action='store_true', help='Baseline run')
 	parser.add_argument(
 		"--vectorization",
@@ -213,18 +211,9 @@ if __name__ == "__main__":
 	# Perform mode-specific updates
 	args = update_args(args, mode=args["mode"])
 
-	# Make default or syllabus-based env_creator
-	syllabus = None
-	if args.syllabus is True:
-		# NOTE: Setting use_custom_reward to False will ignore the agent's custom reward
-		# and only use the env-provided reward from the curriculum tasks
-		args.reward_wrapper.use_custom_reward = False
-		syllabus, env_creator = syllabus_wrapper.make_syllabus_env_creator(
-			args, agent_module, environment.make_env_creator
-		)
-	else:
-		args.env.curriculum_file_path = args.curriculum
-		env_creator = environment.make_env_creator(reward_wrapper_cls=agent_module.RewardWrapper)
+	# Make env_creator
+	args.env.curriculum_file_path = args.curriculum
+	env_creator = environment.make_env_creator(reward_wrapper_cls=agent_module.RewardWrapper)
 
 	if args.train.env_pool is True:
 		logging.warning(
@@ -237,7 +226,7 @@ if __name__ == "__main__":
 		args.exp_name = f"nmmo_{time.strftime('%Y%m%d_%H%M%S')}"
 
 	if args.mode == "train":
-		train(args, env_creator, agent_creator, syllabus)
+		train(args, env_creator, agent_creator)
 		exit(0)
 	elif args.mode == "sweep":
 		sweep(args, env_creator, agent_creator)

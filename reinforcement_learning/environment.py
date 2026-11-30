@@ -6,9 +6,6 @@ import nmmo.core.game_api as ng
 import pufferlib
 import pufferlib.emulation
 from pettingzoo.utils.wrappers.base_parallel import BaseParallelWrapper
-from syllabus.core import PettingZooMultiProcessingSyncWrapper as SyllabusSyncWrapper
-
-from syllabus_wrapper import SyllabusTaskWrapper
 
 
 class Config(
@@ -49,26 +46,11 @@ class Config(
 		self.set("CURRICULUM_FILE_PATH", env_args.curriculum_file_path)
 
 
-def make_env_creator(
-	reward_wrapper_cls: BaseParallelWrapper, syllabus_wrapper=False, syllabus=None
-):
+def make_env_creator(reward_wrapper_cls: BaseParallelWrapper):
 	def env_creator(*args, **kwargs):
 		"""Create an environment."""
 		env = nmmo.Env(Config(kwargs["env"]))  # args.env is provided as kwargs
 		env = reward_wrapper_cls(env, **kwargs["reward_wrapper"])
-
-		# Add Syllabus task wrapper
-		if syllabus_wrapper or syllabus is not None:
-			env = SyllabusTaskWrapper(env)
-
-		# Use syllabus curriculum if provided
-		if syllabus is not None:
-			env = SyllabusSyncWrapper(
-				env,
-				syllabus.get_components(),
-				update_on_step=False,
-				task_space=env.task_space,
-			)
 
 		return pufferlib.emulation.PettingZooPufferEnv(env)
 

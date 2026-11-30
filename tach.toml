@@ -13,10 +13,6 @@ depends_on = ["reinforcement_learning"]
 
 [[modules]]
 path = "reinforcement_learning"
-depends_on = ["syllabus_wrapper"]
-
-[[modules]]
-path = "syllabus_wrapper"
 depends_on = []
 
 [[modules]]
@@ -33,7 +29,7 @@ depends_on = ["train", "train_helper", "evaluate"]
 
 [[modules]]
 path = "train"
-depends_on = ["reinforcement_learning", "syllabus_wrapper", "train_helper", "config_utils", "torch_compat"]
+depends_on = ["reinforcement_learning", "train_helper", "config_utils", "torch_compat"]
 
 [[modules]]
 path = "train_helper"

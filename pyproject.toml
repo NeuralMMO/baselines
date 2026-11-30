@@ -21,7 +21,6 @@ dependencies = [
     "pufferlib[nmmo]==0.7.3",
     "psutil<6",
     "rich",
-    "syllabus-rl@git+https://github.com/kywch/Syllabus@nmmo",  # To replace with pip later
     "torch>2",
     "transformers",
     "wandb",
@@ -110,7 +109,6 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [tool.ruff.lint.mccabe]
-# Start at 20. `syllabus_wrapper.py` has one function at 79 and is excepted below.
 max-complexity = 20
 
 [tool.ruff.lint.per-file-ignores]
@@ -123,13 +121,10 @@ max-complexity = 20
 "train.py" = ["LOG015"]  # CLI entry point uses root logging
 "train_helper.py" = ["T20", "LOG015", "G004"]  # CLI-facing progress output
 "neurips23_evaluation/*" = ["T20"]
-"curriculum_generation/curriculum_tutorial.py" = ["T20"]
 # Copied verbatim from PufferLib 0.7; do not reformat or modernize it.
 "reinforcement_learning/clean_pufferl.py" = [
     "T20", "C901", "RUF013", "RUF059", "B905", "B007", "PERF203", "SIM102", "SIM105",
 ]
-# TODO(2026-12-31): split `_create_testing_task_list` and remove this exception.
-"syllabus_wrapper.py" = ["C901"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
