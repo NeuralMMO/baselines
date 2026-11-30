@@ -66,7 +66,11 @@ class DebugView:
 				if urlparse(self.path).path != "/api/control":
 					self._send(404, b"not found", "text/plain; charset=utf-8")
 					return
-				length = int(self.headers.get("Content-Length", 0) or 0)
+				try:
+					length = int(self.headers.get("Content-Length", 0) or 0)
+				except ValueError:
+					self._send_json(400, {"error": "invalid Content-Length"})
+					return
 				try:
 					body = json.loads(self.rfile.read(length) or b"{}")
 				except json.JSONDecodeError:
@@ -76,14 +80,21 @@ class DebugView:
 					self._send_json(400, {"error": "expected an object"})
 					return
 
+				try:
+					step = max(0, int(body["step"])) if "step" in body else None
+					delay = float(body["delay"]) if "delay" in body else None
+				except (TypeError, ValueError):
+					self._send_json(400, {"error": "step and delay must be numbers"})
+					return
+
 				with view.condition:
 					if "pause" in body:
 						view.paused = bool(body["pause"])
-					if "step" in body:
-						view.steps += max(0, int(body["step"]))
+					if step is not None:
+						view.steps += step
 						view.paused = True
-					if "delay" in body:
-						view.delay = max(0.0, min(2.0, float(body["delay"])))
+					if delay is not None:
+						view.delay = max(0.0, min(2.0, delay))
 					control = view.control()
 					view.condition.notify_all()
 				self._send_json(200, control)
