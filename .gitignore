@@ -7,6 +7,13 @@ wandb
 maps
 pool
 
+# Generated artifacts
+curriculum_with_embedding.pkl
+*.replay.lzma
+*.metadata.pkl
+policies/eval_*.json
+policies/score_*.tsv
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

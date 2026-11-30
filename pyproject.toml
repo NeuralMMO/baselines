@@ -20,11 +20,15 @@ dependencies = [
     "polars",
     "pufferlib[nmmo]==0.7.3",
     "psutil<6",
+    "rich",
     "syllabus-rl@git+https://github.com/kywch/Syllabus@nmmo",  # To replace with pip later
     "torch>2",
     "transformers",
     "wandb",
 ]
+
+[tool.setuptools]
+py-modules = ["sitecustomize"]
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -101,8 +105,8 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # Like Black, use double quotes for strings.
 quote-style = "double"
 
-# Like Black, indent with spaces, rather than tabs.
-indent-style = "space"
+# Like Black, indent with tabs, rather than spaces.
+indent-style = "tab"
 
 # Like Black, respect magic trailing commas.
 skip-magic-trailing-comma = false

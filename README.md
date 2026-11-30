@@ -10,10 +10,19 @@
 
 ## Installation
 
-After cloning this repo, run:
+This project requires **Python 3.10** and a GPU (NVIDIA CUDA or AMD ROCm); CPU is not supported. The easiest way to set it up is with [uv](https://docs.astral.sh/uv/):
 
 ```
-pip install -e .[dev]
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv venv
+uv pip install -e .[dev]
+source .venv/bin/activate
+```
+
+On AMD GPUs, install the ROCm build of PyTorch afterwards:
+
+```
+uv pip install torch --index-url https://download.pytorch.org/whl/rocm6.3
 ```
 
 ## Training
