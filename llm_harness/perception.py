@@ -339,8 +339,8 @@ def to_state(snapshot: Snapshot, *, entity_limit: int = 20) -> dict:
 			"rows": render_map(snapshot.tiles).splitlines(),
 		},
 		"entities": [_entity_state(entity) for entity in snapshot.entities[:entity_limit]],
-		"inventory": [_item_state(item) for item in snapshot.inventory],
-		"market": [_listing_state(listing) for listing in snapshot.market],
+		"inventory": [item_state(item) for item in snapshot.inventory],
+		"market": [listing_state(listing) for listing in snapshot.market],
 		"legal": legal_view(snapshot.options),
 		"history": list(snapshot.history[-8:]),
 	}
@@ -360,7 +360,8 @@ def _entity_state(entity: Entity) -> dict:
 	}
 
 
-def _item_state(item: Item) -> dict:
+def item_state(item: Item) -> dict:
+	"""The JSON shape of one inventory item, shared by ``to_state`` and ``frame``."""
 	return {
 		"slot": item.slot,
 		"item": item.name,
@@ -370,7 +371,8 @@ def _item_state(item: Item) -> dict:
 	}
 
 
-def _listing_state(listing: Listing) -> dict:
+def listing_state(listing: Listing) -> dict:
+	"""The JSON shape of one market listing, shared by ``to_state`` and ``frame``."""
 	return {
 		"buy_index": listing.index,
 		"item": listing.name,

@@ -11,7 +11,15 @@ The map rows come from ``render_map``, the same function that produces
 drift.
 """
 
-from llm_harness.perception import MAP_RADIUS, MAP_WIDTH, Snapshot, render_map, to_state
+from llm_harness.perception import (
+	MAP_RADIUS,
+	MAP_WIDTH,
+	Snapshot,
+	item_state,
+	listing_state,
+	render_map,
+	to_state,
+)
 from llm_harness.policy import Decision
 from llm_harness.questions import build_questions
 
@@ -75,25 +83,8 @@ def build_frame(snapshot: Snapshot, decision: Decision) -> dict:
 			"radius": MAP_RADIUS,
 		},
 		"entities": _entities(snapshot),
-		"inventory": [
-			{
-				"slot": item.slot,
-				"item": item.name,
-				"level": item.level,
-				"quantity": item.quantity,
-				"equipped": item.equipped,
-			}
-			for item in snapshot.inventory
-		],
-		"market": [
-			{
-				"index": listing.index,
-				"item": listing.name,
-				"level": listing.level,
-				"price": listing.price,
-			}
-			for listing in snapshot.market
-		],
+		"inventory": [item_state(item) for item in snapshot.inventory],
+		"market": [listing_state(listing) for listing in snapshot.market],
 		"action": decision.action,
 		"option": decision.option_id,
 		"source": decision.source,
