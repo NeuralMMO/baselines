@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jev Survivors live</title>
+<style>
+:root {
+  --bg: #0f1216; --panel: #171b21; --panel2: #1e232b; --line: #2a313b; --text: #e6e9ee;
+  --muted: #8b95a3; --accent: #6cb4ff; --good: #5fd08a; --warn: #f0b04a; --bad: #ff6b6b;
+  --food: #e0a84a; --water: #4aa8e0;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.4 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+#app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: auto minmax(0, 1fr) auto; height: 100vh; }
+header { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 10px 16px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+.stat { color: var(--muted); }
+.stat b { color: var(--text); font-weight: 600; }
+.goalbar { display: inline-block; width: 90px; height: 6px; background: #2a313b; border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.goalbar > div { height: 100%; background: var(--good); }
+.chip { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: #2a3340; color: #c9d3df; }
+.chip.run { background: #23402f; color: var(--good); }
+.chip.pause { background: #3a2f1c; color: var(--warn); }
+.chip.err { background: #402323; color: var(--bad); }
+#stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#mini { position: absolute; right: 12px; top: 12px; border: 1px solid var(--line); border-radius: 6px; background: #000; cursor: crosshair; }
+#legend { position: absolute; left: 12px; bottom: 44px; background: rgba(15,18,22,.88); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 10px; color: var(--muted); font-size: 11px; display: flex; gap: 10px; flex-wrap: wrap; max-width: calc(100% - 240px); }
+#legend.hide { display: none; }
+#legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#legend i.round { border-radius: 50%; }
+aside { grid-row: 2 / 4; grid-column: 2; border-left: 1px solid var(--line); background: var(--panel);
+  overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.card { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; cursor: pointer; }
+.card.sel { border-color: var(--accent); }
+.card.dead { opacity: .55; }
+.card .top { display: flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.name { font-weight: 600; }
+.right { margin-left: auto; color: var(--muted); font-size: 12px; }
+.bars { display: grid; grid-template-columns: 38px 1fr 30px; gap: 3px 6px; align-items: center; margin: 7px 0 5px; font-size: 11px; color: var(--muted); }
+.bar { height: 6px; background: #2a313b; border-radius: 3px; overflow: hidden; }
+.bar > div { height: 100%; transition: width .2s; }
+.doing { color: #c9d3df; font-size: 12px; }
+.small { color: var(--muted); font-size: 11.5px; }
+.warn { color: var(--warn); } .bad { color: var(--bad); } .good { color: var(--good); }
+.feed { display: flex; flex-direction: column; gap: 6px; }
+.dec { background: var(--panel2); border: 1px solid var(--line); border-left-width: 3px; border-radius: 6px; padding: 7px 9px; font-size: 12px; }
+.dec .h { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; margin-bottom: 2px; flex-wrap: wrap; }
+.dec .h .t { margin-left: auto; }
+.dec .err { color: var(--bad); }
+.tag { font-size: 10px; padding: 0 6px; border-radius: 99px; background: #2a3340; color: #c9d3df; }
+.tag.warn { background: #3a2f1c; color: var(--warn); }
+.prob { display: grid; grid-template-columns: 1fr 36px; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.prob .pb { height: 4px; background: #2a313b; border-radius: 2px; position: relative; }
+.prob .pb > div { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px; }
+.ev { font-size: 12px; color: #c9d3df; padding: 3px 0; border-bottom: 1px solid #222831; }
+footer { grid-column: 1; display: flex; align-items: center; gap: 8px; padding: 9px 14px; flex-wrap: wrap;
+  border-top: 1px solid var(--line); background: var(--panel); }
+button, select, input { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; }
+button { cursor: pointer; }
+button:hover { border-color: #3a4452; }
+button.primary { background: #1f4a75; border-color: #2d6aa6; }
+button:disabled { opacity: .45; cursor: default; }
+.spacer { flex: 1; }
+#overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,18,22,.72); padding: 20px; z-index: 3; }
+#overlay[hidden] { display: none; }
+.modal { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; width: min(560px, 100%); max-height: 100%; overflow: auto; }
+.modal h3 { margin: 0 0 4px; font-size: 17px; }
+.modal p { color: var(--muted); margin: 4px 0 12px; }
+.choice { display: flex; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+.choice input { margin-top: 3px; }
+.choice.off { opacity: .5; cursor: default; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.cost { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--muted); margin-bottom: 12px; }
+.msg { color: var(--muted); font-size: 14px; text-align: center; max-width: 520px; }
+code { font: 12px ui-monospace, Consolas, monospace; background: #222831; padding: 1px 4px; border-radius: 4px; }
+@media (max-width: 900px) {
+  #app { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto auto; height: auto; }
+  aside { grid-row: auto; grid-column: 1; border-left: 0; border-top: 1px solid var(--line); }
+  header { grid-column: 1; }
+  #legend { max-width: calc(100% - 24px); }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Jev Survivors · Neural MMO 2.1</h1>
+    <span class="stat">tick <b id="hTick">0</b></span>
+    <span class="stat">goal <span class="goalbar"><div id="hGoalBar" style="width:0"></div></span> <b id="hGoal">-</b></span>
+    <span class="stat">alive <b id="hAlive">-</b></span>
+    <span class="stat">decides <b id="hProv">-</b></span>
+    <span class="stat">API <b id="hSpent">$0</b></span>
+    <span id="hStatus" class="chip">connecting</span>
+  </header>
+  <div id="stage">
+    <canvas id="view"></canvas>
+    <canvas id="mini" width="192" height="192" title="Click to look somewhere else"></canvas>
+    <button id="legendToggle" title="Show or hide the legend" style="position:absolute;left:12px;bottom:12px;z-index:2;padding:3px 9px">Legend</button>
+    <div id="legend">
+      <span><i style="background:#4f8a3c"></i>grass</span><span><i style="background:#3fbf5a"></i>bushes (food)</span>
+      <span><i style="background:#2f6fb5"></i>water</span><span><i style="background:#3c8fd8"></i>fishing spot</span>
+      <span><i style="background:#c56fb0"></i>herbs</span><span><i style="background:#b07a43"></i>ore</span>
+      <span><i style="background:#1f5e2c"></i>tree</span><span><i style="background:#6fd3e6"></i>crystal</span>
+      <span><i style="background:#7b7b82"></i>stone</span>
+      <span><i class="round" style="background:#ff5a5a"></i>hostile</span><span><i class="round" style="background:#f0a040"></i>neutral</span><span><i class="round" style="background:#a0a8b0"></i>passive</span>
+      <span>dashed box: what the selected survivor sees · line: where it is going</span>
+    </div>
+    <div id="overlay"><div class="msg" id="overlayMsg">Connecting to the game…</div></div>
+  </div>
+  <aside>
+    <div><h2>Survivors</h2><div id="cards" class="feed"></div></div>
+    <div><h2>Decisions <span class="small" id="feedNote"></span></h2><div id="decs" class="feed"></div></div>
+    <div><h2>Events</h2><div id="events"></div></div>
+  </aside>
+  <footer>
+    <button id="play" disabled>Pause</button>
+    <button id="step" disabled title="One tick">Step</button>
+    <select id="speed" title="Game speed">
+      <option value="2">2 ticks/s</option><option value="4">4 ticks/s</option><option value="6" selected>6 ticks/s</option>
+      <option value="12">12 ticks/s</option><option value="30">30 ticks/s</option><option value="0">as fast as possible</option>
+    </select>
+    <select id="follow" title="Camera"><option value="group">Follow the group</option></select>
+    <button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">+</button>
+    <button id="stop" disabled>Stop</button>
+    <span class="spacer"></span>
+    <button id="newGame" class="primary">New game</button>
+    <button id="quit" title="Close the viewer and its game">Quit</button>
+  </footer>
+</div>
+<script>
+const MAT = ["#000000","#2f6fb5","#4f8a3c","#6f7d3e","#3fbf5a","#7b7b82","#5a5a60","#b07a43","#7a5a3a","#1f5e2c","#6a7f8a","#6fd3e6","#6c8a4e","#c56fb0","#1d4f8a","#3c8fd8"];
+const NPC_COLOR = { hostile: "#ff5a5a", neutral: "#f0a040", passive: "#a0a8b0", creature: "#a0a8b0" };
+const SURV = ["#6cb4ff", "#ff9f43", "#c77dff", "#2ee6a6", "#ff6b9d", "#f4d35e", "#4dd4ff"];
+const VISION = 7;
+const SHORT = { forage: "eating", drink: "drinking", harvest: "gathering", attack: "fighting", protect: "protecting", help: "helping",
+  give: "giving", give_gold: "giving gold", go_to: "walking over", explore: "exploring", flee: "fleeing", rest: "resting",
+  eat: "eating", heal: "healing", equip: "equipping", sell: "selling", buy: "buying" };
+const $ = (id) => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d"), mini = $("mini"), mctx = mini.getContext("2d");
+const st = {
+  setup: null, status: "", frame: null, prev: null, frameAt: 0, seq: 0, feed: [], events: [],
+  terrainVersion: -2, rows: [], terrainCanvas: null, zoom: 18, follow: "group", camera: null,
+  paused: false, speed: 6, settings: {}, colors: {}, drag: null, summary: {}, log: "", closed: false,
+};
+
+function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function fmt(v, d = 2) { const n = Number(v); return v == null || !Number.isFinite(n) || n < 0 ? "–" : n.toFixed(d).replace(/\.?0+$/, ""); }
+async function api(path, body) {
+  const opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opts);
+  return r.json();
+}
+function survColor(id) {
+  if (!st.colors[id]) st.colors[id] = SURV[Object.keys(st.colors).length % SURV.length];
+  return st.colors[id];
+}
+
+// ------------------------------------------------------------------ polling
+async function poll() {
+  if (st.closed) return;
+  try {
+    const d = await api(`/api/frame?since=${st.seq}`);
+    onSnapshot(d);
+  } catch {
+    showOverlay("The game is not running anymore. Start it again (JevSurvivors.exe or <code>python scripts/jev_live.py</code>).");
+    $("hStatus").className = "chip err"; $("hStatus").textContent = "disconnected";
+  }
+  const fast = st.status === "running" && !st.paused;
+  setTimeout(poll, fast ? 100 : 400);
+}
+function onSnapshot(d) {
+  st.status = d.status; st.paused = d.paused; st.speed = d.speed; st.settings = d.settings || {};
+  st.summary = d.summary || {}; st.log = d.log || "";
+  if (d.frame && d.frame.tick !== undefined && (!st.frame || d.frame.tick !== st.frame.tick)) {
+    st.prev = st.frame; st.frame = d.frame; st.frameAt = performance.now();
+    if (d.frame.tick === 0 || (st.prev && d.frame.tick < st.prev.tick)) st.prev = null;
+  } else if (d.frame && d.frame.tick !== undefined) {
+    st.frame = d.frame;
+  }
+  if (!d.frame || d.frame.tick === undefined) { st.frame = null; st.prev = null; }
+  for (const item of d.feed || []) (item.kind === "decision" ? st.feed : st.events).unshift(item);
+  st.feed.length = Math.min(st.feed.length, 80); st.events.length = Math.min(st.events.length, 60);
+  if (d.seq < st.seq) { st.feed = []; st.events = []; }
+  st.seq = d.seq;
+  if (d.terrain_version !== st.terrainVersion && d.terrain_version >= 0) loadTerrain();
+  renderChrome(d);
+}
+async function loadTerrain() {
+  const t = await api("/api/terrain");
+  st.terrainVersion = t.version; st.rows = t.rows || [];
+  const h = st.rows.length, w = h ? st.rows[0].length : 0;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); const img = g.createImageData(w, h);
+  const rgb = MAT.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  for (let r = 0; r < h; r++) for (let col = 0; col < w; col++) {
+    const m = parseInt(st.rows[r][col], 16) || 0, k = (r * w + col) * 4;
+    img.data[k] = rgb[m][0]; img.data[k + 1] = rgb[m][1]; img.data[k + 2] = rgb[m][2]; img.data[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0); st.terrainCanvas = c;
+}
+
+// ------------------------------------------------------------------ side panels and header
+function renderChrome(d) {
+  const f = st.frame;
+  const chip = $("hStatus");
+  const label = { idle: "no game", starting: "starting", running: st.paused ? "paused" : "live", finished: "finished", error: "error" }[d.status] || d.status;
+  chip.textContent = label;
+  chip.className = "chip " + (d.status === "error" ? "err" : d.status === "running" ? (st.paused ? "pause" : "run") : "");
+  const running = d.status === "running";
+  $("play").disabled = !running; $("step").disabled = !running; $("stop").disabled = !(running || d.status === "starting");
+  $("play").textContent = st.paused ? "Play" : "Pause";
+  $("newGame").disabled = running || d.status === "starting";
+  if (document.activeElement !== $("speed")) $("speed").value = String(d.speed);
+  const prov = st.settings.provider;
+  $("hProv").textContent = prov ? ({ builtin: "offline bot", fake: "fake Jev", systemone: "Jev", random: "random" }[prov] || prov) : "-";
+  if (f) {
+    $("hTick").textContent = `${f.tick} / ${f.ticks}`;
+    $("hGoal").textContent = f.goal_progress || "-";
+    $("hGoalBar").style.width = `${Math.round(100 * (f.goal_done || 0))}%`;
+    $("hAlive").textContent = `${f.survivors.filter((s) => s.alive).length} / ${f.survivors.length}`;
+    $("hSpent").textContent = `$${f.spent.toFixed(4)}` + (prov === "systemone" ? ` of $${f.budget}` : "");
+    renderCards(f); syncFollow(f);
+  }
+  renderFeed();
+  if (d.status === "idle" && !st.setupShown) openSetup();
+  else if (d.status === "starting") showOverlay(esc(d.message));
+  else if (d.status === "error") showOverlay(`<b class="bad">The game stopped with an error.</b><br><br>${esc(d.message)}<br><br><button class="primary" onclick="openSetup()">New game</button>`);
+  else if (d.status === "finished" && !st.finishedSeen) showFinished(d);
+  else if (d.status === "running" && !st.setupOpen) hideOverlay();
+}
+function bar(label, v, color) {
+  const w = Math.max(0, Math.min(100, v));
+  return `<span>${label}</span><div class="bar"><div style="width:${w}%;background:${color}"></div></div><span>${v}</span>`;
+}
+function renderCards(f) {
+  $("cards").innerHTML = f.survivors.map((s) => {
+    const sel = st.follow === s.id ? "sel" : "";
+    const lv = s.levels || {};
+    const best = Object.entries(lv).filter(([, v]) => v > 1).map(([k, v]) => `${k} ${v}`).join(", ") || "all skills level 1";
+    const flags = [s.under_attack ? `<span class="tag warn">under attack</span>` : "", s.asking ? `<span class="tag warn">asking for help</span>` : "",
+      s.inbox ? `<span class="tag">${s.inbox} help request</span>` : ""].join(" ");
+    const fit = s.fit == null ? "" : ` · last fit <b class="${s.fit >= 1.8 ? "good" : s.fit >= 1 ? "warn" : "bad"}">${fmt(s.fit)}</b>`;
+    return `<div class="card ${sel} ${s.alive ? "" : "dead"}" data-follow="${esc(s.id)}">
+      <div class="top"><span class="dot" style="background:${survColor(s.id)}"></span><span class="name">${esc(s.name)}</span>
+        <span class="chip" title="${esc(s.personality_text)}">${esc(s.personality)}</span><span class="right">${s.alive ? `${s.gold} gold` : "dead"}</span></div>
+      ${s.alive ? `<div class="bars">${bar("HP", s.hp, "#5fd08a")}${bar("food", s.food, "var(--food)")}${bar("water", s.water, "var(--water)")}</div>
+      <div class="doing">${esc(s.doing)}</div>
+      <div class="small">danger ${fmt(s.danger)} (true ${fmt(s.true_danger)})${fit} · ${s.stats.decisions} decisions</div>
+      <div class="small">${esc(best)}${s.held ? ` · holding ${esc(s.held)}` : ""}</div>${flags ? `<div style="margin-top:4px">${flags}</div>` : ""}` : `<div class="small">${s.stats.decisions} decisions before dying</div>`}
+    </div>`;
+  }).join("");
+}
+function renderFeed() {
+  const only = st.follow !== "group" && st.frame ? (st.frame.survivors.find((s) => s.id === st.follow) || {}).name : "";
+  $("feedNote").textContent = only ? `· ${only} only (pick “Follow the group” for everyone)` : "";
+  const items = st.feed.filter((x) => !only || x.who === only).slice(0, 40);
+  $("decs").innerHTML = items.map((x) => {
+    const sid = st.frame ? (st.frame.survivors.find((s) => s.name === x.who) || {}).id : "";
+    const tags = [x.trigger ? `<span class="tag">${esc(x.trigger)}</span>` : "", x.menu && x.menu !== "action" ? `<span class="tag">${esc(x.menu)}</span>` : "",
+      x.fallback ? `<span class="tag warn">budget fallback</span>` : "", x.reflected ? `<span class="tag warn">changed by reflection</span>` : ""].join(" ");
+    const top = (x.top || []).map(([k, p]) => `<div class="prob"><span>${esc(k)}</span><span>${Math.round(p * 100)}%</span></div><div class="pb"><div style="width:${Math.round(p * 100)}%"></div></div>`).join("");
+    const fit = x.fit != null && x.fit >= 0 ? ` · fit of “${esc(x.fit_of)}” ${fmt(x.fit)}` : "";
+    return `<div class="dec" style="border-left-color:${sid ? survColor(sid) : "var(--line)"}">
+      <div class="h"><b style="color:var(--text)">${esc(x.who)}</b><span>${esc(x.personality)}</span>${tags}<span class="t">t${x.tick}${x.latency ? ` · ${Math.round(x.latency)} ms` : ""}</span></div>
+      ${x.error ? `<div class="err">${esc(x.error)}</div>` : `<div>${esc(x.desc || x.chosen)}</div>`}
+      <div class="small">danger ${fmt(x.danger)} (true ${fmt(x.true_danger)})${fit}</div>${top}</div>`;
+  }).join("") || `<div class="small">No decisions yet.</div>`;
+  const evs = st.events.filter((x) => !only || x.who === only || !x.who).slice(0, 40);
+  $("events").innerHTML = evs.map((x) => `<div class="ev"><span class="small">t${x.tick}</span> <b>${esc(x.who || "world")}</b> ${esc(x.text)}</div>`).join("") || `<div class="small">Nothing yet.</div>`;
+}
+function syncFollow(f) {
+  const sel = $("follow");
+  const want = ["group", ...f.survivors.map((s) => s.id)].join(",");
+  if (sel.dataset.ids !== want) {
+    sel.innerHTML = `<option value="group">Follow the group</option>` + f.survivors.map((s) => `<option value="${esc(s.id)}">Follow ${esc(s.name)}</option>`).join("") + `<option value="free">Free camera</option>`;
+    sel.dataset.ids = want;
+  }
+  sel.value = st.follow;
+}
+
+// ------------------------------------------------------------------ overlays: setup, finished
+function showOverlay(html) { $("overlay").hidden = false; $("overlay").innerHTML = `<div class="msg">${html}</div>`; }
+function hideOverlay() { $("overlay").hidden = true; st.setupOpen = false; }
+async function openSetup() {
+  st.setupShown = true; st.setupOpen = true; st.finishedSeen = true;
+  const s = st.setup = await api("/api/setup");
+  const d = Object.assign({}, s.defaults, st.lastSettings || {});
+  const choices = Object.entries(s.providers).map(([k, label]) => {
+    const off = k === "systemone" && !s.has_key;
+    const note = k === "systemone" ? (s.has_key ? " · key found" : ` · no key found (looked in ${s.key_files.map(esc).join(" and ")})`) : "";
+    return `<label class="choice ${off ? "off" : ""}"><input type="radio" name="prov" value="${k}" ${d.provider === k && !off ? "checked" : ""} ${off ? "disabled" : ""}>
+      <span>${esc(label)}<span class="small">${note}</span></span></label>`;
+  }).join("");
+  $("overlay").hidden = false;
+  $("overlay").innerHTML = `<form class="modal" id="setup">
+    <h3>New game</h3>
+    <p>${s.survivors} survivors with Jevler2 personalities share the group goal. Pick who decides for them.</p>
+    ${choices}
+    <div class="grid">
+      <label>Length (ticks)<input name="ticks" type="number" min="10" max="5000" value="${d.ticks}"></label>
+      <label>Seed (same seed, same world)<input name="seed" type="number" value="${d.seed}"></label>
+      <label>Requests<select name="decision_mode"><option value="independent" ${d.decision_mode === "independent" ? "selected" : ""}>one per survivor (with reflection)</option><option value="parallel" ${d.decision_mode === "parallel" ? "selected" : ""}>one batched request</option></select></label>
+      <label>Start speed<select name="speed">${[2, 4, 6, 12, 30, 0].map((v) => `<option value="${v}" ${Number(d.speed) === v ? "selected" : ""}>${v ? `${v} ticks/s` : "as fast as possible"}</option>`).join("")}</select></label>
+      <label>API spending cap, USD<input name="budget" type="number" min="0" max="5" step="0.05" value="${d.budget}"></label>
+    </div>
+    <div class="cost" id="cost"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">${st.frame ? `<button type="button" id="cancelSetup">Cancel</button>` : ""}<button class="primary" type="submit">Start</button></div>
+  </form>`;
+  const form = $("setup");
+  const update = () => {
+    const p = (form.querySelector("input[name=prov]:checked") || {}).value;
+    const ticks = Number(form.ticks.value) || 0;
+    const est = ticks * s.survivors * s.dollars_per_survivor_tick;
+    $("cost").innerHTML = p === "systemone"
+      ? `Real Jev: about <b>$${est.toFixed(3)}</b> for ${ticks} ticks (an estimate). It never spends more than the cap: after <b>$${Number(form.budget.value).toFixed(2)}</b> the offline bot takes over.`
+      : "Free: nothing is sent to the API.";
+  };
+  form.addEventListener("input", update); update();
+  if ($("cancelSetup")) $("cancelSetup").onclick = () => { hideOverlay(); };
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const p = (form.querySelector("input[name=prov]:checked") || {}).value;
+    if (!p) return;
+    const settings = { provider: p, ticks: Number(form.ticks.value), seed: Number(form.seed.value), decision_mode: form.decision_mode.value,
+      speed: Number(form.speed.value), budget: Number(form.budget.value) };
+    st.lastSettings = settings; st.feed = []; st.events = []; st.seq = 0; st.frame = null; st.prev = null; st.finishedSeen = false; st.colors = {};
+    hideOverlay(); showOverlay("Starting…");
+    const r = await api("/api/start", settings);
+    if (!r.ok) showOverlay(esc(r.error || "Could not start."));
+  });
+}
+function showFinished(d) {
+  st.finishedSeen = true;
+  const f = st.frame || {}, s = st.summary || {};
+  const nameOf = (id) => ((f.survivors || []).find((x) => x.id === id) || {}).name || id;
+  const people = (s.survivors || []).map((p) => `${esc(nameOf(p.character))} (${esc(p.personality)}): ${p.alive ? "alive" : "dead"}, ${p.decisions} decisions`).join("<br>");
+  $("overlay").hidden = false;
+  $("overlay").innerHTML = `<div class="modal"><h3>${esc(d.message)}</h3>
+    <p>Tick ${f.tick ?? "-"} · goal: ${esc(f.goal_progress || "-")} · API $${(s.api_spent_usd || 0).toFixed(4)}</p>
+    <p>${people}</p><p class="small">Full log: <code>${esc(st.log)}</code></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button id="keepLooking">Look at the map</button><button class="primary" onclick="openSetup()">New game</button></div></div>`;
+  $("keepLooking").onclick = hideOverlay;
+}
+
+// ------------------------------------------------------------------ drawing
+function lerpPos(s) {
+  const f = st.frame, p = st.prev;
+  if (!p) return [s.r, s.c];
+  const old = (p.survivors || []).find((x) => x.id === s.id) || (p.npcs || []).find((x) => x.id === s.id);
+  if (!old || Math.abs(old.r - s.r) + Math.abs(old.c - s.c) > 2) return [s.r, s.c];
+  const tickMs = st.speed > 0 ? 1000 / st.speed : 120;
+  const a = Math.min(1, (performance.now() - st.frameAt) / tickMs);
+  return [old.r + (s.r - old.r) * a, old.c + (s.c - old.c) * a];
+}
+function cameraCenter() {
+  const f = st.frame;
+  if (st.follow === "free" && st.camera) return st.camera;
+  if (!f) return st.camera || [80, 80];
+  if (st.follow !== "group") {
+    const s = f.survivors.find((x) => x.id === st.follow);
+    if (s) return (st.camera = lerpPos(s));
+  }
+  const alive = f.survivors.filter((s) => s.alive);
+  const list = alive.length ? alive : f.survivors;
+  const pts = list.map(lerpPos);
+  st.camera = [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+  return st.camera;
+}
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const W = view.clientWidth, H = view.clientHeight;
+  if (view.width !== Math.round(W * dpr) || view.height !== Math.round(H * dpr)) { view.width = Math.round(W * dpr); view.height = Math.round(H * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0f1216"; ctx.fillRect(0, 0, W, H);
+  const f = st.frame;
+  if (!st.terrainCanvas || !f) { drawMini(); return; }
+  const z = st.zoom, [cr, cc] = cameraCenter();
+  const x0 = W / 2 - (cc + 0.5) * z, y0 = H / 2 - (cr + 0.5) * z;
+  const sx = (c) => x0 + (c + 0.5) * z, sy = (r) => y0 + (r + 0.5) * z;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(st.terrainCanvas, x0, y0, st.terrainCanvas.width * z, st.terrainCanvas.height * z);
+  if (z >= 12) drawMarkers(x0, y0, z, W, H);
+  // selected survivor's view and path
+  const sel = f.survivors.find((s) => s.id === st.follow) || (st.follow === "group" ? null : null);
+  for (const s of f.survivors) {
+    if (!s.alive) continue;
+    const color = survColor(s.id);
+    if (s.path && s.path.length) {
+      ctx.strokeStyle = color; ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1.5, z / 8); ctx.setLineDash([z / 3, z / 4]);
+      ctx.beginPath(); const [pr, pc] = lerpPos(s); ctx.moveTo(sx(pc), sy(pr));
+      for (const [r, c] of s.path) ctx.lineTo(sx(c), sy(r));
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    if (s.target) {
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      ctx.strokeRect(x0 + s.target[1] * z + 1, y0 + s.target[0] * z + 1, z - 2, z - 2);
+    }
+  }
+  if (sel && sel.alive) {
+    const [r, c] = lerpPos(sel);
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(x0 + (c - VISION) * z, y0 + (r - VISION) * z, (2 * VISION + 1) * z, (2 * VISION + 1) * z); ctx.setLineDash([]);
+  }
+  for (const n of f.npcs) {
+    const [r, c] = lerpPos(n), x = sx(c), y = sy(r);
+    if (x < -z || y < -z || x > W + z || y > H + z) continue;
+    ctx.fillStyle = NPC_COLOR[n.type] || "#a0a8b0";
+    ctx.beginPath(); ctx.arc(x, y, z * 0.36, 0, Math.PI * 2); ctx.fill();
+    if (n.fighting) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (z >= 12) { ctx.fillStyle = "#111"; ctx.font = `600 ${Math.round(z * 0.45)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(n.level, x, y + 0.5); }
+  }
+  for (const s of f.survivors) {
+    if (!s.alive) continue;
+    const [r, c] = lerpPos(s), x = sx(c), y = sy(r), color = survColor(s.id);
+    if (s.under_attack) { ctx.strokeStyle = "#ff5a5a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, z * 0.62, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.fillStyle = color; ctx.strokeStyle = "#0f1216"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, z * 0.44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#0f1216"; ctx.font = `700 ${Math.round(z * 0.5)}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(s.name[0], x, y + 0.5);
+    if (z >= 10) {
+      const full = st.follow === s.id;
+      const short = SHORT[s.type] || (s.type ? s.type.replace("_", " ") : "idle");
+      const label = (full ? `${s.name}${s.asking ? " — help!" : ""}: ${s.doing}` : `${s.name}${s.asking ? " — help!" : ""} · ${short}`).slice(0, 80);
+      ctx.font = "600 12px system-ui"; const w = ctx.measureText(label).width + 10;
+      ctx.fillStyle = "rgba(15,18,22,.85)"; ctx.fillRect(x - w / 2, y - z * 0.6 - 20, w, 17);
+      ctx.fillStyle = s.asking ? "#f0b04a" : "#e6e9ee"; ctx.fillText(label, x, y - z * 0.6 - 11);
+    }
+  }
+  drawMini();
+}
+function drawMarkers(x0, y0, z, W, H) {
+  const r0 = Math.max(0, Math.floor(-y0 / z)), r1 = Math.min(st.rows.length - 1, Math.ceil((H - y0) / z));
+  const c0 = Math.max(0, Math.floor(-x0 / z)), c1 = Math.min((st.rows[0] || "").length - 1, Math.ceil((W - x0) / z));
+  for (let r = r0; r <= r1; r++) {
+    const row = st.rows[r];
+    for (let c = c0; c <= c1; c++) {
+      const m = parseInt(row[c], 16), x = x0 + c * z, y = y0 + r * z;
+      if (m === 4) { ctx.fillStyle = "#b6f5b0"; ctx.beginPath(); ctx.arc(x + z / 2, y + z / 2, z * 0.14, 0, 7); ctx.fill(); }
+      else if (m === 13) { ctx.fillStyle = "#ffd1f2"; ctx.fillRect(x + z * 0.42, y + z * 0.22, z * 0.16, z * 0.56); ctx.fillRect(x + z * 0.22, y + z * 0.42, z * 0.56, z * 0.16); }
+      else if (m === 7 || m === 11) { ctx.fillStyle = m === 7 ? "#f2c28a" : "#e4fbff"; ctx.beginPath(); ctx.moveTo(x + z / 2, y + z * 0.22); ctx.lineTo(x + z * 0.78, y + z / 2); ctx.lineTo(x + z / 2, y + z * 0.78); ctx.lineTo(x + z * 0.22, y + z / 2); ctx.fill(); }
+      else if (m === 9) { ctx.fillStyle = "#0d3d18"; ctx.beginPath(); ctx.moveTo(x + z / 2, y + z * 0.15); ctx.lineTo(x + z * 0.82, y + z * 0.8); ctx.lineTo(x + z * 0.18, y + z * 0.8); ctx.fill(); }
+      else if (m === 15) { ctx.strokeStyle = "#e6f4ff"; ctx.lineWidth = Math.max(1, z / 12); ctx.beginPath(); ctx.arc(x + z * 0.4, y + z / 2, z * 0.16, 0.2, Math.PI - 0.2); ctx.arc(x + z * 0.72, y + z / 2, z * 0.16, Math.PI + 0.2, -0.2); ctx.stroke(); }
+    }
+  }
+}
+function drawMini() {
+  mctx.fillStyle = "#000"; mctx.fillRect(0, 0, mini.width, mini.height);
+  if (!st.terrainCanvas) return;
+  const k = mini.width / st.terrainCanvas.width;
+  mctx.imageSmoothingEnabled = false;
+  mctx.drawImage(st.terrainCanvas, 0, 0, mini.width, mini.height);
+  const f = st.frame;
+  if (!f) return;
+  for (const n of f.npcs) { mctx.fillStyle = NPC_COLOR[n.type]; mctx.fillRect(n.c * k - 1, n.r * k - 1, 2, 2); }
+  for (const s of f.survivors) if (s.alive) { mctx.fillStyle = survColor(s.id); mctx.fillRect(s.c * k - 2, s.r * k - 2, 5, 5); }
+  if (st.camera) {
+    const w = view.clientWidth / st.zoom * k, h = view.clientHeight / st.zoom * k;
+    mctx.strokeStyle = "#fff"; mctx.lineWidth = 1; mctx.strokeRect(st.camera[1] * k - w / 2, st.camera[0] * k - h / 2, w, h);
+  }
+}
+setInterval(draw, 40);  // not requestAnimationFrame: that pauses in background tabs and panes
+
+// ------------------------------------------------------------------ controls
+$("play").onclick = () => api("/api/control", { action: st.paused ? "play" : "pause" }).then((r) => { st.paused = r.paused; });
+$("step").onclick = () => api("/api/control", { action: "step" });
+$("stop").onclick = () => api("/api/control", { action: "stop" });
+$("speed").onchange = (e) => api("/api/control", { speed: Number(e.target.value) });
+$("follow").onchange = (e) => { st.follow = e.target.value; renderFeed(); };
+$("zoomIn").onclick = () => { st.zoom = Math.min(48, st.zoom + 4); };
+$("zoomOut").onclick = () => { st.zoom = Math.max(4, st.zoom - 4); };
+$("newGame").onclick = () => openSetup();
+$("quit").onclick = async () => {
+  if (st.status === "running" && !confirm("Stop the game and close the viewer?")) return;
+  st.closed = true;
+  await api("/api/quit", {}).catch(() => {});
+  showOverlay("The viewer is closed. You can close this tab.");
+};
+$("cards").addEventListener("click", (e) => {
+  const card = e.target.closest("[data-follow]");
+  if (card) { st.follow = st.follow === card.dataset.follow ? "group" : card.dataset.follow; $("follow").value = st.follow; renderFeed(); if (st.frame) renderCards(st.frame); }
+});
+view.addEventListener("wheel", (e) => { e.preventDefault(); st.zoom = Math.max(4, Math.min(48, st.zoom + (e.deltaY < 0 ? 2 : -2))); }, { passive: false });
+view.addEventListener("mousedown", (e) => { st.drag = { x: e.clientX, y: e.clientY, cam: [...(st.camera || [80, 80])] }; });
+window.addEventListener("mouseup", () => { st.drag = null; });
+window.addEventListener("mousemove", (e) => {
+  if (!st.drag) return;
+  const dx = (e.clientX - st.drag.x) / st.zoom, dy = (e.clientY - st.drag.y) / st.zoom;
+  if (Math.abs(dx) + Math.abs(dy) < 0.3) return;
+  st.follow = "free"; $("follow").value = "free";
+  st.camera = [st.drag.cam[0] - dy, st.drag.cam[1] - dx];
+});
+mini.addEventListener("click", (e) => {
+  if (!st.terrainCanvas) return;
+  const rect = mini.getBoundingClientRect(), k = st.terrainCanvas.width / rect.width;
+  st.follow = "free"; $("follow").value = "free";
+  st.camera = [(e.clientY - rect.top) * k, (e.clientX - rect.left) * k];
+});
+window.openSetup = openSetup;
+$("legendToggle").onclick = () => $("legend").classList.toggle("hide");
+function fitMini() {
+  const small = $("stage").clientWidth < 700;
+  const size = small ? 120 : 192;
+  if (mini.width !== size) { mini.width = size; mini.height = size; }
+}
+window.addEventListener("resize", fitMini);
+fitMini();
+if ($("stage").clientWidth < 900) $("legend").classList.add("hide");
+poll();
+</script>
+</body>
+</html>
