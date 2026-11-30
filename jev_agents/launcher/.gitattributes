@@ -1,0 +1,2 @@
+# The launcher script runs under /bin/sh on Linux and macOS: keep Unix line endings.
+*.sh text eol=lf
