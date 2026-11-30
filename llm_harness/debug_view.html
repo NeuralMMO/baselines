@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural MMO — System One debug view</title>
+<style>
+  :root {
+    --bg: #0d1215;
+    --panel: #151d22;
+    --panel-2: #1b262c;
+    --line: #2b3b43;
+    --fg: #d9e6ea;
+    --muted: #81969e;
+    --accent: #6dd6b2;
+    --blue: #79b7d6;
+    --purple: #c6a0e8;
+    --warn: #e0a458;
+    --bad: #e06c68;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
+  .sub { color: var(--muted); min-width: 0; }
+  .status { margin-left: auto; color: var(--accent); white-space: nowrap; }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+    align-items: start;
+  }
+  main > div, section { min-width: 0; }
+  @media (max-width: 1100px) { main { grid-template-columns: minmax(0, 1fr); } }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .label {
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: .12em;
+    margin-bottom: 8px;
+  }
+  #map {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    max-width: 420px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .cell[data-g="."] { background: #1c2e25; color: #73937d; }
+  .cell[data-g="~"] { background: #172c3b; color: #6fa3c8; }
+  .cell[data-g="#"], .cell[data-g="s"] { background: #2a2e31; color: #8b969c; }
+  .cell[data-g="T"], .cell[data-g="F"] { background: #1d3324; color: #69b87c; }
+  .cell[data-g="f"] { background: #24321f; color: #8fae6b; }
+  .cell[data-g="o"] { background: #302a23; color: #b79a6e; }
+  .cell.you { background: var(--accent); color: #06231b; font-weight: 700; }
+  .cell.player { background: #c6a0e8; color: #20102c; font-weight: 700; }
+  .cell.npc { background: var(--warn); color: #2d1c05; font-weight: 700; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .stat { background: var(--panel-2); border-radius: 5px; padding: 7px 9px; }
+  .stat b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+  .bars { margin-top: 12px; }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .bar i { display: block; height: 7px; border-radius: 4px; background: var(--accent); }
+  .bar em { font-style: normal; width: 74px; color: var(--muted); }
+  .bar code { font-size: 11px; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  button, select, input[type=range] { font: inherit; }
+  button {
+    background: var(--panel-2);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 6px 11px;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); color: #06231b; border-color: var(--accent); }
+  .tabs button { font-size: 12px; }
+  pre {
+    margin: 0 0 12px;
+    padding: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    overflow: auto;
+    max-height: 330px;
+    font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .note { color: var(--warn); font-size: 12px; margin-bottom: 8px; }
+  .pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .pill.model { color: var(--accent); }
+  .pill.rules { color: var(--warn); }
+  .pill.error { color: var(--bad); }
+  .decision { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .decision code { color: var(--accent); }
+  .state-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 7px; margin-bottom: 14px; }
+  .state-cell { background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+  .state-cell b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .state-cell span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+  .state-cell.good b { color: var(--accent); }
+  .state-cell.warn b { color: var(--warn); }
+  .state-cell.bad b { color: var(--bad); }
+  .chip-group { margin-bottom: 11px; }
+  .chip-group .label { margin-bottom: 5px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 3px 9px; font-size: 11px; white-space: nowrap; }
+  .chip b { font-weight: 600; }
+  .chip.you { border-color: var(--accent); color: var(--accent); }
+  .chip.player { border-color: var(--purple); color: var(--purple); }
+  .chip.npc { border-color: var(--warn); color: var(--warn); }
+  .chip.gold { border-color: #8da9b3; color: #c6d7dd; }
+  .q-card { background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 6px; padding: 10px 12px; margin-bottom: 9px; }
+  .q-card.answered { border-left-color: var(--accent); }
+  .q-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .q-name { font: 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); }
+  .q-type { font-size: 10px; padding: 1px 7px; border-radius: 9px; background: #23343b; color: var(--blue); text-transform: uppercase; letter-spacing: .05em; }
+  .q-type.type-choice { color: var(--accent); }
+  .q-type.type-score { color: var(--purple); }
+  .q-type.type-noul { color: var(--blue); }
+  .q-type.type-refusal { color: var(--muted); }
+  .q-count { margin-left: auto; color: var(--muted); font-size: 10px; }
+  .q-instructions { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .q-instructions code { color: var(--accent); background: #1c2e2a; border-radius: 3px; padding: 0 3px; }
+  .crit { display: flex; align-items: center; gap: 8px; padding: 3px 5px; border-radius: 4px; font-size: 11px; }
+  .crit.chosen { background: #17362d; color: var(--accent); }
+  .crit-key { min-width: 62px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--blue); }
+  .crit.chosen .crit-key { color: var(--accent); }
+  .crit-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .crit-track { width: 72px; height: 6px; border-radius: 4px; background: #23343b; overflow: hidden; flex: none; }
+  .crit-track i { display: block; height: 100%; background: var(--blue); }
+  .crit.chosen .crit-track i { background: var(--accent); }
+  .crit-prob { width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .more { color: var(--muted); font-size: 11px; padding: 5px; }
+  details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  details pre { margin-top: 8px; }
+  .hero { background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 12px 14px; margin-bottom: 14px; }
+  .hero-top { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-end; }
+  .hero-action { font: 18px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); margin: 3px 0; }
+  .hero-args { color: var(--muted); font-size: 11px; }
+  .hero-metrics { display: flex; gap: 16px; flex-wrap: wrap; margin-left: auto; }
+  .hero-metrics div { text-align: right; }
+  .hero-metrics b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .hero-metrics span { color: var(--muted); font-size: 10px; text-transform: uppercase; }
+  .conf-track { height: 6px; background: #23343b; border-radius: 4px; overflow: hidden; margin-top: 11px; }
+  .conf-track i { display: block; height: 100%; background: var(--accent); }
+  .answer-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 5px; }
+  .answer-value { font: 14px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); margin-left: auto; }
+  #spark { width: 100%; height: 110px; background: var(--panel-2); border-radius: 5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 11px; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .controls input[type=range] { width: 130px; accent-color: var(--accent); }
+  .controls label { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>System One debug view</h1>
+  <span class="sub" id="heading">waiting for the first tick</span>
+  <span class="status" id="status">connecting…</span>
+</header>
+<main>
+  <div>
+    <section>
+      <div class="label">Local map · 15 × 15 · what the model saw</div>
+      <div id="map"></div>
+      <div class="stats">
+        <div class="stat"><b id="v-health">–</b><span>health</span></div>
+        <div class="stat"><b id="v-food">–</b><span>food</span></div>
+        <div class="stat"><b id="v-water">–</b><span>water</span></div>
+        <div class="stat"><b id="v-gold">–</b><span>gold</span></div>
+      </div>
+      <div class="bars" id="vitals"></div>
+      <div class="label" style="margin-top:14px">Task</div>
+      <div id="task">–</div>
+    </section>
+    <section>
+      <div class="label">Controls</div>
+      <div class="controls">
+        <button id="pause">Pause</button>
+        <button id="step">Step +1</button>
+        <button id="live">Live</button>
+        <label>slow <input id="speed" type="range" min="0" max="1000" step="50" value="0"> s</label>
+        <label>agent <select id="agent"></select></label>
+      </div>
+      <div style="margin-top:10px" class="controls">
+        <input id="scrub" type="range" min="0" max="0" value="0">
+        <span class="sub" id="cursor">live</span>
+      </div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <div class="label">This agent-tick</div>
+      <div class="decision" id="decision">–</div>
+      <div class="tabs">
+        <button data-tab="prompt" class="on">Prompt</button>
+        <button data-tab="response">Response</button>
+        <button data-tab="latency">Latency</button>
+        <button data-tab="history">History</button>
+      </div>
+      <div id="tab-prompt">
+        <div class="label">State at a glance</div>
+        <div class="state-grid" id="state-summary"></div>
+        <div class="label">Situation · what it could see</div>
+        <div id="situation"></div>
+        <div class="label">Questions · what it was asked</div>
+        <div id="questions-pretty"></div>
+        <details>
+          <summary>raw request JSON · state + questions</summary>
+          <pre id="state-raw"></pre>
+          <pre id="questions-raw"></pre>
+        </details>
+      </div>
+      <div id="tab-response" class="hidden">
+        <div id="response-note"></div>
+        <div class="hero" id="answer-hero"></div>
+        <div class="label">Answers, question by question</div>
+        <div id="answers-pretty"></div>
+        <details>
+          <summary>raw answers JSON</summary>
+          <pre id="answers-raw"></pre>
+        </details>
+      </div>
+      <div id="tab-latency" class="hidden">
+        <svg id="spark" viewBox="0 0 300 110" preserveAspectRatio="none"></svg>
+        <div class="stats" style="grid-template-columns: repeat(3, 1fr)">
+          <div class="stat"><b id="p50">–</b><span>p50 ms</span></div>
+          <div class="stat"><b id="p95">–</b><span>p95 ms</span></div>
+          <div class="stat"><b id="tokens">–</b><span>input tokens</span></div>
+        </div>
+      </div>
+      <div id="tab-history" class="hidden">
+        <table>
+          <thead><tr><th>tick</th><th>agent</th><th>source</th><th>action</th><th>conf</th><th class="num">ms</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let frames = [];
+let since = -1;
+let agent = null;
+let cursor = -1;
+let tab = 'prompt';
+let paused = false;
+let failures = 0;
+let knownAgents = [];
+
+const pretty = value => JSON.stringify(value, null, 2);
+const pct = value => value == null ? '–' : Math.round(value * 100) + '%';
+
+function current() {
+  if (!frames.length) return null;
+  if (cursor >= 0) return frames[Math.min(cursor, frames.length - 1)];
+  for (let i = frames.length - 1; i >= 0; i--) {
+    if (frames[i].agent === agent) return frames[i];
+  }
+  return frames[frames.length - 1];
+}
+
+function renderMap(f) {
+  const markers = new Map(f.entities.map(e => [e.row + ',' + e.col, e]));
+  let html = '';
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      const glyph = (f.map.rows[r] || ' ')[c] || ' ';
+      const marker = markers.get(r + ',' + c);
+      const kind = marker ? marker.kind : '';
+      const ch = marker ? ({you: '@', player: 'P', npc: 'n'}[kind] || '?') : glyph;
+      const title = marker
+        ? kind + ' ' + marker.index + ' · d=' + marker.distance + ' · hp=' + marker.health
+        : 'tile ' + glyph;
+      html += '<div class="cell ' + kind + '" data-g="' + glyph + '" title="' + title + '">' + ch + '</div>';
+    }
+  }
+  $('map').innerHTML = html;
+}
+
+function renderVitals(f) {
+  for (const key of ['health', 'food', 'water', 'gold']) $('v-' + key).textContent = f.you[key];
+  const bars = [['health', f.you.health, 100], ['food', f.you.food, 100], ['water', f.you.water, 100]];
+  $('vitals').innerHTML = bars.map(([name, value, max]) => {
+    const width = Math.max(0, Math.min(100, value / max * 100));
+    const color = value < 30 ? 'var(--bad)' : 'var(--accent)';
+    return '<div class="bar"><em>' + name + '</em><i style="width:' + width + '%;background:' + color + '"></i><code>' + value + '</code></div>';
+  }).join('');
+  const task = f.task;
+  $('task').innerHTML = '<b>' + (task.text || '(none)') + '</b> · progress ' +
+    Math.round(task.progress * 100) + '%' + (task.complete ? ' · complete' : '') +
+    ' · reward ' + f.reward;
+}
+
+const esc = value => String(value).replace(/[&<>"']/g, ch =>
+  ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+const vitalTone = value => value < 30 ? 'bad' : (value < 60 ? 'warn' : 'good');
+const confTone = value => value == null ? '' : (value >= 0.7 ? 'good' : (value >= 0.4 ? 'warn' : 'bad'));
+const fmtProb = value => Number(value) <= 1
+  ? Math.round(Number(value) * 100) + '%'
+  : Number(value).toFixed(2);
+const mdInline = text => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+
+function probBar(name, probability, chosen) {
+  const number = Number(probability);
+  const width = Number.isFinite(number) && number >= 0 ? Math.min(100, number * 100) : 0;
+  return '<div class="crit-track"><i style="width:' + width + '%"></i></div>' +
+    '<span class="crit-prob">' + (Number.isFinite(number) ? fmtProb(number) : '–') + '</span>';
+}
+
+function promptCard(name, question, answer) {
+  const type = question.type || 'choice';
+  const chosen = answer && answer.choice != null ? String(answer.choice) : null;
+  const probs = answer && answer.probabilities && typeof answer.probabilities === 'object'
+    ? answer.probabilities : {};
+  const entries = Object.entries(question.criteria || {});
+  let rows = entries.slice(0, 10).map(([key, description]) => {
+    const active = chosen === key;
+    return '<div class="crit' + (active ? ' chosen' : '') + '">' +
+      '<span class="crit-key">' + (active ? '✓ ' : '') + esc(key) + '</span>' +
+      '<span class="crit-desc" title="' + esc(description) + '">' + esc(description) + '</span>' +
+      probBar(key, probs[key], active) + '</div>';
+  }).join('');
+  if (entries.length > 10) rows += '<div class="more">+' + (entries.length - 10) +
+    ' more criteria — see raw JSON</div>';
+  if (!rows) rows = '<div class="more">no criteria; the model was not asked to choose here</div>';
+  const confidence = answer && answer.confidence != null
+    ? ' · conf ' + pct(answer.confidence) : '';
+  return '<div class="q-card' + (answer ? ' answered' : '') + '">' +
+    '<div class="q-head"><span class="q-name">' + esc(name) + '</span>' +
+    '<span class="q-type type-' + esc(type) + '">' + esc(type) + '</span>' +
+    '<span class="q-count">' + entries.length + ' options' + confidence + '</span></div>' +
+    '<div class="q-instructions">' + mdInline(question.instructions || '') + '</div>' + rows + '</div>';
+}
+
+function answerCard(name, answer, questions) {
+  const type = answer.type || 'choice';
+  const chosen = answer.choice != null ? String(answer.choice) : null;
+  const question = (questions || {})[name] || {};
+  const criteria = question.criteria || {};
+  const probs = answer.probabilities && typeof answer.probabilities === 'object'
+    ? answer.probabilities : {};
+  let detail = '';
+  if (type === 'noul') {
+    detail = '<div class="crit chosen"><span class="crit-key">P(true)</span>' +
+      '<span class="crit-desc">how likely the statement is</span>' +
+      probBar('noul', answer.noul, true) + '</div>';
+  } else if (type === 'score') {
+    detail = '<div class="crit chosen"><span class="crit-key">score</span>' +
+      '<span class="crit-desc">probability-weighted position</span>' +
+      '<span class="crit-prob">' + esc(answer.score) + '</span></div>';
+  } else {
+    detail = Object.entries(probs).sort((a, b) => Number(b[1]) - Number(a[1]))
+      .slice(0, 10).map(([key, value]) => {
+        const active = chosen === key;
+        const label = active ? '✓ ' + key : (criteria[key] ? key : key);
+        return '<div class="crit' + (active ? ' chosen' : '') + '">' +
+          '<span class="crit-key">' + esc(label) + '</span>' +
+          '<span class="crit-desc" title="' + esc(criteria[key] || '') + '">' +
+          esc(criteria[key] || '') + '</span>' + probBar(key, value, active) + '</div>';
+      }).join('');
+    if (!detail) detail = '<div class="more">no distribution returned for this answer</div>';
+  }
+  const value = type === 'noul' ? fmtProb(answer.noul)
+    : (type === 'score' ? answer.score : (chosen || 'no choice'));
+  return '<div class="q-card answered">' +
+    '<div class="answer-head"><span class="q-name">' + esc(name) + '</span>' +
+    '<span class="q-type type-' + esc(type) + '">' + esc(type) + '</span>' +
+    '<span class="answer-value">' + esc(value) + '</span></div>' +
+    '<div class="q-instructions">confidence ' + pct(answer.confidence) + '</div>' + detail + '</div>';
+}
+
+function renderPrompt(f) {
+  const state = f.state || {};
+  const you = state.you || f.you;
+  const task = state.task || f.task;
+  const cells = [
+    ['tick', state.tick, ''], ['ticks left', state.ticks_left, state.ticks_left < 50 ? 'warn' : ''],
+    ['health', you.health, vitalTone(you.health)], ['food', you.food, vitalTone(you.food)],
+    ['water', you.water, vitalTone(you.water)], ['gold', you.gold, ''],
+    ['task', Math.round((task.progress || 0) * 100) + '%', task.complete ? 'good' : ''],
+    ['reward', state.reward_last_tick, '']
+  ];
+  $('state-summary').innerHTML = cells.map(([label, value, tone]) =>
+    '<div class="state-cell ' + tone + '"><b>' + esc(value) + '</b><span>' + esc(label) + '</span></div>'
+  ).join('');
+
+  const chips = (items, klass) => items.length
+    ? items.map(item => '<span class="chip ' + klass + '">' + item + '</span>').join('')
+    : '<span class="more">none in view</span>';
+  const entities = (state.entities || []).slice(0, 8).map(entity =>
+    '<b>' + esc(entity.kind) + '</b> [' + esc(entity.target) + '] d' + esc(entity.distance) +
+    ' hp' + esc(entity.health));
+  const inventory = (state.inventory || []).slice(0, 6).map(item =>
+    '<b>' + esc(item.item) + '</b> [' + esc(item.slot) + '] ×' + esc(item.quantity) +
+    (item.equipped ? ' ✓' : ''));
+  const market = (state.market || []).slice(0, 6).map(listing =>
+    '<b>' + esc(listing.item) + '</b> [' + esc(listing.buy_index) + '] ' + esc(listing.price) + 'g');
+  $('situation').innerHTML =
+    '<div class="chip-group"><div class="label">entities</div><div class="chips">' +
+    chips(entities, '') + '</div></div>' +
+    '<div class="chip-group"><div class="label">inventory</div><div class="chips">' +
+    chips(inventory, '') + '</div></div>' +
+    '<div class="chip-group"><div class="label">affordable market</div><div class="chips">' +
+    chips(market, 'gold') + '</div></div>';
+
+  $('questions-pretty').innerHTML = Object.entries(f.questions || {}).map(([name, question]) =>
+    promptCard(name, question, (f.answers || {})[name])
+  ).join('') || '<div class="more">no questions were asked this tick</div>';
+  $('state-raw').textContent = pretty(f.state);
+  $('questions-raw').textContent = pretty(f.questions);
+}
+
+function renderResponse(f) {
+  const cls = f.source === 'model' ? 'model' : (f.source === 'error' ? 'error' : 'rules');
+  const ms = f.latency_ms == null ? 'no request' : f.latency_ms + ' ms';
+  $('decision').innerHTML =
+    '<span class="pill ' + cls + '">' + f.source + '</span>' +
+    '<code>' + esc(f.option || JSON.stringify(f.action)) + '</code>' +
+    '<span class="sub">confidence ' + pct(f.confidence) + '</span>' +
+    '<span class="sub">' + esc(ms) + '</span>' +
+    '<span class="sub">' + esc(f.model || 'no model') + '</span>' +
+    (f.error ? '<span class="pill error">' + esc(f.error) + '</span>' : '');
+
+  const action = Object.entries(f.action || {}).map(([head, args]) =>
+    head + ' → ' + Object.entries(args).map(([key, value]) => key + ' ' + value).join(', ')
+  ).join(' / ') || 'no action';
+  $('answer-hero').innerHTML =
+    '<div class="hero-top"><div><div class="label">chosen action</div>' +
+    '<div class="hero-action">' + esc(f.option || 'none') + '</div>' +
+    '<div class="hero-args">' + esc(action) + '</div></div>' +
+    '<div class="hero-metrics"><div><b>' + esc(ms) + '</b><span>latency</span></div>' +
+    '<div><b class="' + confTone(f.confidence) + '">' + pct(f.confidence) +
+    '</b><span>confidence</span></div><div><b>' + esc(f.model || 'code') +
+    '</b><span>answered by</span></div></div></div>' +
+    '<div class="conf-track"><i style="width:' +
+    (f.confidence == null ? 0 : Math.min(100, f.confidence * 100)) + '%"></i></div>';
+
+  $('response-note').innerHTML = f.request_sent ? '' :
+    '<div class="note">No model call this tick — ' + esc(f.source) +
+    ' decided locally. The prompt tab is shown for context but was not sent.</div>';
+  $('answers-pretty').innerHTML = Object.entries(f.answers || {}).map(([name, answer]) =>
+    answerCard(name, answer, f.questions)
+  ).join('') || '<div class="more">no model answers on this tick</div>';
+  $('answers-raw').textContent = pretty(f.answers);
+}
+
+function sparkline() {
+  const values = frames.filter(f => f.latency_ms != null).slice(-50).map(f => f.latency_ms);
+  if (!values.length) { $('spark').innerHTML = ''; return; }
+  const max = Math.max(...values, 1);
+  const points = values.map((v, i) => (i / Math.max(1, values.length - 1) * 300) + ',' + (105 - v / max * 100));
+  $('spark').innerHTML = '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' +
+    points.join(' ') + '"/>';
+  const sorted = [...values].sort((a, b) => a - b);
+  $('p50').textContent = Math.round(sorted[Math.floor(sorted.length * 0.5)]);
+  $('p95').textContent = Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))]);
+  $('tokens').textContent = frames.slice(-50).reduce((sum, f) => sum + (f.input_tokens || 0), 0).toLocaleString();
+}
+
+function renderHistory() {
+  $('history').innerHTML = frames.slice(-14).reverse().map(f =>
+    '<tr><td>' + f.tick + '</td><td>' + f.agent + '</td><td>' + f.source + '</td><td>' +
+    (f.option || '–') + '</td><td>' + pct(f.confidence) + '</td><td class="num">' +
+    (f.latency_ms == null ? '–' : Math.round(f.latency_ms)) + '</td></tr>'
+  ).join('');
+}
+
+function renderSelect() {
+  const list = [...new Set(frames.map(f => f.agent))].sort((a, b) => a - b);
+  if (JSON.stringify(list) === JSON.stringify(knownAgents)) return;
+  knownAgents = list;
+  $('agent').innerHTML = list.map(id => '<option value="' + id + '">' + id + '</option>').join('');
+  if (agent !== null) $('agent').value = agent;
+}
+
+function render() {
+  renderSelect();
+  const f = current();
+  const scrub = $('scrub');
+  scrub.max = Math.max(0, frames.length - 1);
+  scrub.value = cursor >= 0 ? cursor : Math.max(0, frames.length - 1);
+  $('cursor').textContent = cursor >= 0
+    ? 'frame ' + (cursor + 1) + ' / ' + frames.length + ' (paused view)'
+    : 'live · ' + frames.length + ' frames';
+  $('heading').textContent = f
+    ? 'tick ' + f.tick + '/' + f.horizon + ' · agent ' + f.agent + ' · ' + f.source
+    : 'waiting for the first tick';
+  if (!f) return;
+  renderMap(f);
+  renderVitals(f);
+  renderPrompt(f);
+  renderResponse(f);
+  sparkline();
+  renderHistory();
+}
+
+async function poll() {
+  try {
+    const res = await fetch('/api/frame?since=' + since);
+    const data = await res.json();
+    failures = 0;
+    if (data.frames.length) {
+      frames.push(...data.frames);
+      since = data.frames[data.frames.length - 1].seq;
+    }
+    paused = data.paused;
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+    $('pause').classList.toggle('on', paused);
+    if (agent === null && frames.length) agent = frames[frames.length - 1].agent;
+    $('status').textContent = data.finished
+      ? 'episode finished · view frozen'
+      : (paused ? 'paused' : 'running');
+    render();
+    if (data.finished) return;
+  } catch (err) {
+    failures++;
+    $('status').textContent = frames.length && failures > 2
+      ? 'server stopped · view frozen'
+      : 'server unreachable';
+    if (failures > 2) return;
+  }
+  setTimeout(poll, 200);
+}
+
+async function control(body) {
+  await fetch('/api/control', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  await poll();
+}
+
+$('pause').onclick = () => control({pause: !paused});
+$('step').onclick = () => control({step: 1});
+$('live').onclick = () => { cursor = -1; render(); };
+$('speed').oninput = event => control({delay: Number(event.target.value) / 1000});
+$('agent').onchange = event => { agent = Number(event.target.value); cursor = -1; render(); };
+$('scrub').oninput = event => { cursor = Number(event.target.value); render(); };
+document.querySelectorAll('.tabs button').forEach(button => {
+  button.onclick = () => {
+    tab = button.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b === button));
+    ['prompt', 'response', 'latency', 'history'].forEach(name =>
+      $('tab-' + name).classList.toggle('hidden', name !== tab));
+  };
+});
+
+poll();
+</script>
+</body>
+</html>

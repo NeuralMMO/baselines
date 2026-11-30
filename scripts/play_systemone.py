@@ -31,7 +31,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from llm_harness.actions import fallback
 from llm_harness.adapter import snapshot
+from llm_harness.debug_view import DEFAULT_PORT, DebugView
 from llm_harness.env import DEFAULT_TASK_TEXT, make_env, make_tasks, record_replay, save_replay
+from llm_harness.frame import build_frame
 from llm_harness.perception import to_state
 from llm_harness.policy import Decision, SystemOnePolicy
 from llm_harness.questions import build_questions
@@ -81,6 +83,17 @@ def parse_args() -> argparse.Namespace:
 		action="store_true",
 		help="record the episode for the web viewer (runs/*.replay.lzma)",
 	)
+	parser.add_argument(
+		"--debug",
+		action="store_true",
+		help=f"serve a live debug view on 127.0.0.1:{DEFAULT_PORT}",
+	)
+	parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="debug view port")
+	parser.add_argument(
+		"--no-hold",
+		action="store_true",
+		help="with --debug, exit at the end of the episode instead of keeping the view up",
+	)
 	return parser.parse_args()
 
 
@@ -127,6 +140,10 @@ def main() -> int:
 	# The recorder holds every frame in memory until the episode ends.
 	replay = record_replay(env) if args.replay else None
 
+	view = DebugView(port=args.port) if args.debug else None
+	if view is not None:
+		print(f"debug view: {view.start()}", flush=True)
+
 	sources: dict[str, int] = {}
 	input_tokens = 0
 	output_tokens = 0
@@ -139,6 +156,8 @@ def main() -> int:
 
 	with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as pool, out:
 		for _ in range(args.ticks):
+			if view is not None:
+				view.wait_for_go()
 			alive = list(env.agents)
 			if not alive:
 				break
@@ -189,6 +208,14 @@ def main() -> int:
 					+ "\n"
 				)
 
+			if view is not None:
+				view.publish(
+					[
+						build_frame(snap, decision)
+						for snap, decision in zip(snaps, decisions, strict=True)
+					]
+				)
+
 	calls = sources.get("model", 0)
 	cost = input_tokens / 1_000_000 * args.price_per_million
 	print(f"{ticks} ticks, {len(env.agents)} agents alive at the end")
@@ -210,6 +237,17 @@ def main() -> int:
 			f"replay {replay_path} ({replay_path.stat().st_size / 1024:.0f} KB, {len(replay)} frames)"
 		)
 		print("watch it at https://kywch.github.io/nmmo-client/ -> upload a json / lzma file")
+	if view is not None:
+		view.finish()
+		if args.no_hold:
+			view.close()
+		else:
+			print("view stays up; press Ctrl-C to stop it")
+			try:
+				while True:
+					time.sleep(1)
+			except KeyboardInterrupt:
+				view.close()
 	return 0
 
 

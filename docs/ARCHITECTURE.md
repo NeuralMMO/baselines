@@ -60,7 +60,7 @@ Contents:
 | `curriculum_generation` | Task encoder, sampler, manual curricula | nothing first-party |
 | `neurips23_evaluation` | Held-out task definitions | `curriculum_generation` |
 | `analysis` | Offline result processing | `evaluate`, `train`, `train_helper` |
-| `llm_harness` | System One decision-model harness: state compiler, legal menu, questions, HTTP client | nothing first-party |
+| `llm_harness` | System One decision-model harness: state compiler, legal menu, questions, HTTP client, live debug view | nothing first-party |
 | `train` | Training entry point | `reinforcement_learning`, `syllabus_wrapper`, `train_helper`, `config_utils`, `torch_compat` |
 | `train_helper` | Replay and training helpers | `reinforcement_learning` |
 | `evaluate` | Evaluation entry point | `agent_zoo`, `reinforcement_learning`, `train`, `torch_compat` |

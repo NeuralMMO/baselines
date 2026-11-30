@@ -121,6 +121,24 @@ python scripts/play_systemone.py --dry-run --show-state
 python scripts/smoke_llm_env.py --show-prompt     # random actions, no model
 ```
 
+### Live debug view
+
+```
+python scripts/play_systemone.py --agents 8 --ticks 100 --debug
+```
+
+Open <http://127.0.0.1:8765/> while it runs. The page shows the 15x15 local
+map with the agents overlaid, the vitals and task, and four tabs for this
+agent-tick: **Prompt** (the exact `state` and `questions` sent), **Response**
+(the answers, chosen action and confidence), **Latency** (sparkline, p50/p95
+and token counts) and **History** (recent actions). Pause, Step +1, a speed
+slider, an agent selector and a frame scrubber are all live; the server binds
+only to 127.0.0.1 and needs no extra package.
+
+The view stays up after the episode so you can scrub through it; press Ctrl-C
+to stop it, or pass `--no-hold` to exit immediately. It works with `--dry-run`
+too, and combines with `--replay`.
+
 ### Watch it
 
 Neural MMO 2.1 has no live renderer (`nmmo.render` ships only a stub), so an

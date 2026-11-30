@@ -10,5 +10,8 @@ network:
   the answers back into an action (pure).
 - ``systemone``: stdlib HTTP client for TypeSafe's ``/v1/systemone``.
 - ``policy``: deterministic survival rules, then the model.
+- ``frame``: the JSON frames the live debug view displays (pure).
+- ``debug_view``: loopback HTTP server and self-contained page for watching a
+  live episode with its prompt, answer and latency.
 - ``adapter`` and ``env``: the nmmo boundary; keep them out of the fast lane.
 """
