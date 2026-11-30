@@ -1,0 +1,1 @@
+Second look for {{name}}: {{fits}}. (situation: how sensible it seemed at first; personality: 0 against, 1 neutral, 2 fits, 3 strongly characteristic)

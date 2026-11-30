@@ -1,0 +1,4 @@
+safe
+mild: a creature in view, or food or water below 50
+serious: a hostile within 4 tiles, HP below 40, or food or water near 0
+critical: about to die

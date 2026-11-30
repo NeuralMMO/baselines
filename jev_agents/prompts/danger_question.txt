@@ -1,0 +1,1 @@
+How dangerous is {{name}}'s situation (health, food and water, nearby creatures)?

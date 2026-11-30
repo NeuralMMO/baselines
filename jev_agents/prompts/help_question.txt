@@ -1,0 +1,1 @@
+{{requester}} asks {{name}} for help {{need}} ({{requester_info}}). Help, or decline and carry on? Helping costs time{{help_cost}}. {{personality_note}}

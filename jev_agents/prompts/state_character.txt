@@ -1,0 +1,7 @@
+You are {{name}}.{{personality_block}}{{under_attack}}
+HP {{hp}}/100 | Food {{food}} | Water {{water}} | Gold {{gold}} | Doing: {{current_action}}
+Skills: {{skills}}
+Gear: {{gear}} | Inv: {{inventory}}
+Near: {{nearby}}
+People: {{people}}{{help_requests}}
+Recent: {{recent_events}}

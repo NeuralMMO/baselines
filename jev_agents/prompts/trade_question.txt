@@ -1,0 +1,1 @@
+{{name}} chose to trade: pick what to sell or buy on the market, or cancel. {{personality_note}}

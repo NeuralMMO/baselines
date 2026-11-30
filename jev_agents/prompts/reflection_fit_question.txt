@@ -1,0 +1,1 @@
+Given the situation, if {{name}} chooses: {{choice}}, how well does that fit {{name}}'s personality?

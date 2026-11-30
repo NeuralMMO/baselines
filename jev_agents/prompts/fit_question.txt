@@ -1,0 +1,1 @@
+{{name}}'s previous choice: {{prev_choice}} ({{prev_when}}). How well did it fit {{name}}'s personality?

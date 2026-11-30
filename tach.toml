@@ -44,6 +44,11 @@ depends_on = ["agent_zoo", "reinforcement_learning", "train", "torch_compat"]
 path = "llm_harness"
 depends_on = []
 
+# Jev survivors (Jevler2's survivor role): pure layers plus one nmmo module (world).
+[[modules]]
+path = "jev_agents"
+depends_on = ["llm_harness"]
+
 [[modules]]
 path = "config_utils"
 depends_on = []

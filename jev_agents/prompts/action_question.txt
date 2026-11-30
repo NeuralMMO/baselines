@@ -1,0 +1,1 @@
+{{attack_note}}{{personality_note}} What does {{name}} do next?

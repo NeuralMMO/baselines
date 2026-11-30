@@ -1,0 +1,47 @@
+{
+	"seed": 1,
+	"map_id": 7,
+	"episode_ticks": 1000,
+	"npc_count": 24,
+	"group_spawn": true,
+	"group_spawn_radius": 4,
+	"time_mode": "pause",
+	"tick_seconds": 0.6,
+	"decision_mode": "independent",
+	"decision_interval": 8,
+	"hungry_below": 35,
+	"request_timeout": 8.0,
+	"attack_preview": true,
+	"prompts_dir": "jev_agents/prompts",
+	"log_dir": "runs/jev_agents",
+	"goal": [
+		{"item": "Ration", "level": 1, "quantity": 3, "label": "3 rations (fishing)"},
+		{"item": "Potion", "level": 1, "quantity": 3, "label": "3 potions (herbs)"},
+		{"item": "Whetstone", "level": 1, "quantity": 2, "label": "2 whetstones (ore)"}
+	],
+	"provider": {
+		"adapter": "builtin",
+		"url": "",
+		"model": "jev-latest",
+		"retries": 1,
+		"fake": false
+	},
+	"characters": [
+		{"name": "Ada", "personality": "random"},
+		{"name": "Bram", "personality": "random"},
+		{"name": "Cleo", "personality": "random"}
+	],
+	"character_count": 3,
+	"personality_pool": ["cautious", "greedy", "altruist", "loner", "aggressive", "researcher", "farmer"],
+	"fit_threshold": 1.8,
+	"reflection": "low",
+	"reflection_options": 3,
+	"reflection_max_confidence": 0.45,
+	"reflection_fit_cache_ticks": 75,
+	"reflection_fit_context": "character",
+	"reflection_fit_below": 1.4,
+	"danger_override": false,
+	"danger_flee_threshold": 2.5,
+	"api_budget_usd": 0.25,
+	"api_price_per_million": 0.042
+}

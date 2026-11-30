@@ -1,0 +1,9 @@
+{
+	"cautious": "Cautious, careful, risk-averse. Fears mistakes; prefers slow sure outcomes to fast risky ones; avoids danger; feels safer near others; would rather miss a chance than err.",
+	"greedy": "Greedy, self-interested. Values possessions; hates giving things away; sees others as competition; helps only for personal gain; always wants more.",
+	"altruist": "Selfless, generous, protective. Feels responsible for everyone; can't ignore someone in trouble; gives freely at own cost; risks self to keep others safe.",
+	"loner": "Independent, private. Prefers own company and methods; finds teamwork draining; rarely asks for or offers help; trusts self over others.",
+	"aggressive": "Aggressive, bold, confrontational. Meets problems head-on; acts rather than waits; quick to anger, slow to back down; enjoys challenges; acts first, thinks later.",
+	"researcher": "Studious, goal-driven. Focused on long-term progress; impatient with distractions; plans and prepares thoroughly; works steadily; puts group progress before own comfort.",
+	"farmer": "Patient, nurturing. Loves growing and caring for living things; enjoys slow steady work; provides rather than takes; avoids conflict; values a calm sustainable life."
+}
