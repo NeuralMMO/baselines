@@ -17,6 +17,7 @@ and never appears in the log.
 
 # ruff: noqa: E402  (the repo root must be on sys.path before first-party imports)
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -37,23 +38,34 @@ from llm_harness.frame import build_frame
 from llm_harness.perception import to_state
 from llm_harness.policy import Decision, SystemOnePolicy
 from llm_harness.questions import build_questions
-from llm_harness.systemone import Response, SystemOneClient, SystemOneError
+from llm_harness.systemone import DEFAULT_MODEL, Response, SystemOneClient, SystemOneError
 
 
 class FakeClient:
-	"""Deterministic stand-in for ``--dry-run``: a random legal criterion per question."""
+	"""Deterministic stand-in for ``--dry-run``: a random legal criterion per question.
+
+	Each answer is drawn from its own RNG seeded by the question's content, so
+	the sequence is independent of thread scheduling and of how many questions
+	earlier calls happened to ask.
+	"""
 
 	def __init__(self, seed: int = 0) -> None:
-		self.rng = random.Random(seed)
+		self.seed = seed
 
 	def system_one(self, state: dict, questions: dict[str, dict]) -> Response:
 		answers = {}
 		for name, question in questions.items():
-			criteria = list(question.get("criteria") or {})
+			criteria = sorted(question.get("criteria") or {})
 			if question.get("type") == "choice" and criteria:
+				digest = hashlib.sha256(
+					json.dumps(
+						{"seed": self.seed, "name": name, "question": question}, sort_keys=True
+					).encode()
+				).hexdigest()
+				rng = random.Random(digest)
 				answers[name] = {
 					"type": "choice",
-					"choice": self.rng.choice(criteria),
+					"choice": rng.choice(criteria),
 					"confidence": 1.0,
 				}
 		return Response(model="fake", answers=answers)
@@ -66,10 +78,15 @@ def parse_args() -> argparse.Namespace:
 	parser.add_argument("--seed", type=int, default=1)
 	parser.add_argument("--map-id", type=int, default=7)
 	parser.add_argument("--task-text", default=DEFAULT_TASK_TEXT)
-	parser.add_argument("--model", default="jev-latest")
+	parser.add_argument("--model", default=DEFAULT_MODEL)
 	parser.add_argument("--retries", type=int, default=3)
 	parser.add_argument("--concurrency", type=int, default=8)
-	parser.add_argument("--price-per-million", type=float, default=0.042)
+	parser.add_argument(
+		"--input-price-per-million",
+		type=float,
+		default=0.042,
+		help="USD per million input tokens, for the cost estimate",
+	)
 	parser.add_argument(
 		"--out", default=None, help="JSONL log path; default runs/systemone-<ts>.jsonl"
 	)
@@ -217,13 +234,13 @@ def main() -> int:
 				)
 
 	calls = sources.get("model", 0)
-	cost = input_tokens / 1_000_000 * args.price_per_million
+	cost = input_tokens / 1_000_000 * args.input_price_per_million
 	print(f"{ticks} ticks, {len(env.agents)} agents alive at the end")
 	print(f"deaths {deaths}, truncations {truncations}, total reward {total_reward:.2f}")
 	print("sources: " + ", ".join(f"{name} {count}" for name, count in sorted(sources.items())))
 	print(
 		f"calls {calls}, input tokens {input_tokens:,}, output tokens {output_tokens:,}, "
-		f"estimated ${cost:.4f}"
+		f"estimated input cost ${cost:.4f}"
 	)
 	if latencies:
 		print(
