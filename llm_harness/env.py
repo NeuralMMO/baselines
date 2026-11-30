@@ -73,9 +73,10 @@ def record_replay(env) -> FileReplayHelper:
 	"""Start recording a replay of a reset environment.
 
 	Neural MMO 2.1 has no live renderer: ``nmmo.render`` only ships a stub and
-	the browser client is fed from files. Attaching the recorder after ``reset``
-	means the reset frame was already stepped past, so ``reset`` is called again
-	to capture tick 0 as the opening frame.
+	the browser client is fed from files. The recorder is attached after
+	``reset``, so the realm-side reset hook never fired; calling the helper's
+	own ``reset()`` here snapshots the untouched tick-0 state as the opening
+	frame instead.
 
 	The packets accumulate in memory; one tick is a few kilobytes compressed, so
 	a normal episode costs a few hundred kilobytes at most.
