@@ -596,8 +596,8 @@ Event helpers: `INFO_KEY_TO_EVENT_CODE`, `KEY_EVENT`, `ITEM_TYPE`,
 ### 5.6 `reinforcement_learning/clean_pufferl.py`
 
 Copied from PufferLib 0.7. **Do not reformat or modernize.** Public API in §4.1.
-torch >= 2.6 checkpoint loading requires both `torch_compat.py` and
-`torch.serialization.add_safe_globals` at L25; removing either breaks loads.
+torch >= 2.6 checkpoint loading relies on the `torch_compat.py` shim
+(`weights_only=False`); checkpoint loads fail without it.
 
 ### 5.7 `curriculum_generation/`
 
@@ -744,8 +744,9 @@ defaults produce unusable `type=NoneType` / `type=list` flags.
 
 1. `train.py` exits at import without CUDA; `evaluate.py`
    inherits it. Pure tests must not import them.
-2. `torch_compat.py` monkeypatches `torch.load` process-wide; `clean_pufferl.py`
-   also calls `add_safe_globals`; both are required for checkpoints.
+2. `torch_compat.py` monkeypatches `torch.load` process-wide and is the single
+   mechanism that makes checkpoint loads work on torch >= 2.6 (verified: an
+   `add_safe_globals` allowlist alone cannot unpickle our checkpoints).
 3. `train_helper.py` sets `CUBLAS_WORKSPACE_CONFIG` at import;
    `sitecustomize.py` installs rich tracebacks on every interpreter start.
 4. `takeru` and `yaofeng` agent modules were removed; their checkpoints in

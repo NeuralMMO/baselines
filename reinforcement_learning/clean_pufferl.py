@@ -20,10 +20,6 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
-# torch>=2.6 defaults to weights_only=True, which rejects the pickled policy
-# classes inside our checkpoints. Allowlist them (checkpoints are self-produced).
-torch.serialization.add_safe_globals([pufferlib.frameworks.cleanrl.RecurrentPolicy])
-
 SKIP_LOG_KEYS = ["curriculum/Task_", "env_id"]
 
 
