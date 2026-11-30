@@ -59,6 +59,23 @@ def client(transport, **kwargs):
 	return SystemOneClient("test-key", transport=transport, backoff=0.0, **kwargs)
 
 
+def test_a_custom_transport_does_not_need_an_api_key(monkeypatch):
+	monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+	transport = FakeTransport(ok())
+
+	client = SystemOneClient(transport=transport, backoff=0.0)
+	client.system_one(STATE, QUESTIONS)
+
+	assert transport.calls[0]["headers"]["Authorization"] == "Bearer "
+
+
+def test_the_default_transport_still_requires_an_api_key(monkeypatch):
+	monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+
+	with pytest.raises(SystemOneError, match="TYPESAFE_API_KEY"):
+		SystemOneClient()
+
+
 def test_request_carries_the_model_state_questions_and_bearer_token():
 	transport = FakeTransport(ok())
 
@@ -174,12 +191,9 @@ def test_honours_retry_after():
 
 def test_missing_key_fails_before_any_call(monkeypatch):
 	monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
-	transport = FakeTransport()
 
 	with pytest.raises(SystemOneError, match="TYPESAFE_API_KEY"):
-		SystemOneClient(transport=transport)
-
-	assert transport.calls == []
+		SystemOneClient()
 
 
 def test_network_failure_message_does_not_leak_the_key():

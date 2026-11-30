@@ -102,7 +102,7 @@ class SystemOneClient:
 		transport: Any = None,
 	) -> None:
 		key = api_key if api_key is not None else os.environ.get("TYPESAFE_API_KEY", "")
-		if not key:
+		if not key and transport is None:
 			raise SystemOneError(
 				"TYPESAFE_API_KEY is not set; export it or pass api_key= to SystemOneClient"
 			)
