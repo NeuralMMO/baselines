@@ -43,6 +43,11 @@ depends_on = ["reinforcement_learning"]
 path = "evaluate"
 depends_on = ["agent_zoo", "reinforcement_learning", "train", "torch_compat"]
 
+# LLM harness: pure prompt/action layer plus an nmmo adapter. No first-party deps.
+[[modules]]
+path = "llm_harness"
+depends_on = []
+
 [[modules]]
 path = "config_utils"
 depends_on = []

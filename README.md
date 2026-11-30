@@ -78,3 +78,62 @@ This generates 10 results json files in the same directory (by using `-r 10`), e
 ```
 python analysis/proc_eval_result.py policies
 ```
+
+## LLM harness
+
+`llm_harness/` lets a **System One decision model** — TypeSafe's Jev, or
+anything else speaking the same API — play Neural MMO. It talks to `nmmo.Env`
+directly instead of going through PufferLib, so it runs on CPU.
+
+A decision model never writes text. It answers typed questions against a
+`state` and returns a choice, a probability or a score. So the harness is not a
+prompt loop:
+
+- `llm_harness/perception.py` — compiles an observation into the JSON `state`,
+  including the legal menu, and renders a prose view for humans.
+- `llm_harness/actions.py` — turns the action masks into a short legal menu.
+- `llm_harness/questions.py` — builds one question battery per tick, with the
+  legal options as choice criteria, and composes the answers back into an
+  action. Every answer is legal by construction, so there is nothing to parse.
+- `llm_harness/systemone.py` — stdlib HTTP client for `POST /v1/systemone`,
+  with retries and usage accounting. No new dependency.
+- `llm_harness/policy.py` — deterministic survival rules first (eat, drink a
+  potion, step away), then the model.
+- `llm_harness/adapter.py`, `llm_harness/env.py` — the nmmo boundary.
+
+The API key is read from `TYPESAFE_API_KEY`. It is never logged.
+
+Play an episode:
+
+```
+python scripts/play_systemone.py --agents 8 --ticks 100
+```
+
+Each agent gets one request per tick; agents are queried concurrently. Every
+agent-tick is written to `runs/systemone-<timestamp>.jsonl` with the action,
+the answer confidence, the reward and the token counts. The run ends with
+calls, tokens, an estimated cost and p50/p95 latency.
+
+No API and no key are needed to exercise the plumbing:
+
+```
+python scripts/play_systemone.py --dry-run --show-state
+python scripts/smoke_llm_env.py --show-prompt     # random actions, no model
+```
+
+### Watch it
+
+Neural MMO 2.1 has no live renderer (`nmmo.render` ships only a stub), so an
+episode is recorded and then replayed in the browser:
+
+```
+python scripts/play_systemone.py --agents 8 --ticks 100 --replay
+```
+
+That writes `runs/systemone-<timestamp>.replay.lzma` next to the JSONL log.
+Open <https://kywch.github.io/nmmo-client/>, choose *upload a json / lzma
+file*, and pick it. `--dry-run --replay` works without a key, and recording
+costs nothing beyond a few kilobytes per tick.
+
+The pure layers are covered by `tests/fast/test_llm_harness_*.py`, which import
+neither nmmo nor the network.
