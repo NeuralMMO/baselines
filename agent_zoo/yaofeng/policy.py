@@ -1,10 +1,8 @@
+import pufferlib
+import pufferlib.emulation
+import pufferlib.models
 import torch
 import torch.nn.functional as F
-
-import pufferlib
-import pufferlib.models
-import pufferlib.emulation
-
 from nmmo.entity.entity import EntityState
 
 EntityId = EntityState.State.attr_name_to_col["id"]
@@ -111,8 +109,7 @@ class TileEncoder(torch.nn.Module):
 		tile = F.relu(self.tile_conv_1(tile))
 		tile = F.relu(self.tile_conv_2(tile))
 		tile = tile.contiguous().view(agents, -1)
-		tile = F.relu(self.tile_norm(self.tile_fc(tile)))
-		return tile
+		return F.relu(self.tile_norm(self.tile_fc(tile)))
 
 
 class MLPBlock(torch.nn.Module):
@@ -131,8 +128,7 @@ class MLPBlock(torch.nn.Module):
 		self.model = torch.nn.Sequential(*self.model)
 
 	def forward(self, x):
-		out = self.model(x)
-		return out
+		return self.model(x)
 
 
 class PlayerEncoder(torch.nn.Module):
@@ -225,8 +221,7 @@ class ItemEncoder(torch.nn.Module):
 		continuous = items[:, :, self.continuous_idxs] / self.continuous_scale
 
 		item_embeddings = torch.cat([discrete, continuous], dim=-1).float()
-		item_embeddings = F.relu(self.item_norm(self.item_mlp(item_embeddings)))
-		return item_embeddings
+		return F.relu(self.item_norm(self.item_mlp(item_embeddings)))
 
 
 class InventoryEncoder(torch.nn.Module):
@@ -281,7 +276,7 @@ class ActionDecoder(torch.nn.Module):
 			"inventory_price": torch.nn.Linear(hidden_size, 99),
 			"inventory_use": torch.nn.Linear(hidden_size, hidden_size),
 		}
-		for _, v in self.layers.items():
+		for v in self.layers.values():
 			orthogonal_init(v, gain=0.1)
 		self.layers = torch.nn.ModuleDict(self.layers)
 

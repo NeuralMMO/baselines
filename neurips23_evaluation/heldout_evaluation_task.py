@@ -1,9 +1,7 @@
 """Held-out evaluation tasks for NeurIPS 2023 competition."""
 
-from typing import List
-
-from nmmo.systems import skill as s
 from nmmo.systems import item as i
+from nmmo.systems import skill as s
 from nmmo.task.base_predicates import (
 	AttainSkill,
 	ConsumeItem,
@@ -20,14 +18,13 @@ from nmmo.task.base_predicates import (
 )
 from nmmo.task.task_spec import TaskSpec, check_task_spec
 
-
 CURRICULUM_FILE_PATH = "neurips23_evaluation/heldout_task_with_embedding.pkl"
 
 EVENT_GOAL = 20
 LEVEL_GOAL = [1, 3]
 GOLD_GOAL = 100
 
-curriculum: List[TaskSpec] = []
+curriculum: list[TaskSpec] = []
 
 # Survive to the end
 curriculum.append(TaskSpec(eval_fn=TickGE, eval_fn_kwargs={"num_tick": 1024}))

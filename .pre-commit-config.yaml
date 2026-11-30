@@ -1,9 +1,38 @@
+default_install_hook_types: [pre-commit, pre-push]
+
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
-    rev: v0.3.2
+    rev: v0.17.4
     hooks:
-      # Run the linter.
       - id: ruff
-      # Run the formatter.
+        args: [--fix]
       - id: ruff-format
+
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: ^(policies/|maps/|curriculum_with_embedding\.pkl)
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=5120]
+        exclude: ^(policies/|maps/)
+
+  # The full gate runs on push, not on commit, because it includes tests.
+  - repo: local
+    hooks:
+      - id: full-gate
+        name: full gate (ruff, tach, fast tests, coverage report)
+        entry: python scripts/check.py --full
+        language: python
+        pass_filenames: false
+        stages: [pre-push]

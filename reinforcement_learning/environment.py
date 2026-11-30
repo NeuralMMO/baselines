@@ -70,7 +70,6 @@ def make_env_creator(
 				task_space=env.task_space,
 			)
 
-		env = pufferlib.emulation.PettingZooPufferEnv(env)
-		return env
+		return pufferlib.emulation.PettingZooPufferEnv(env)
 
 	return env_creator

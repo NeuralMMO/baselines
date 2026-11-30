@@ -1,12 +1,10 @@
+import pufferlib
+import pufferlib.emulation
+import pufferlib.models
 import torch
 import torch.nn.functional as F
-
-import pufferlib
-import pufferlib.models
-import pufferlib.emulation
-from pufferlib.emulation import unpack_batched_obs
-
 from nmmo.entity.entity import EntityState
+from pufferlib.emulation import unpack_batched_obs
 
 EntityId = EntityState.State.attr_name_to_col["id"]
 
@@ -107,9 +105,7 @@ class TileEncoder(torch.nn.Module):
 		tile = F.relu(self.tile_conv_1(tile))
 		tile = F.relu(self.tile_conv_2(tile))
 		tile = tile.contiguous().view(agents, -1)
-		tile = F.relu(self.tile_fc(tile))
-
-		return tile
+		return F.relu(self.tile_fc(tile))
 
 
 class PlayerEncoder(torch.nn.Module):
@@ -166,8 +162,7 @@ class ItemEncoder(torch.nn.Module):
 		)  #
 		continuous = items[:, :, self.continuous_idxs] * self.continuous_scale
 		item_embeddings = torch.cat([one_hot_discrete, continuous], dim=-1).float()
-		item_embeddings = self.fc(item_embeddings)
-		return item_embeddings
+		return self.fc(item_embeddings)
 
 
 class InventoryEncoder(torch.nn.Module):

@@ -2,11 +2,9 @@ import argparse
 import logging
 import random
 
-
-from train import load_from_config, combine_config_args, update_args
+from evaluate import make_agent_creator, make_env_creator
+from train import combine_config_args, load_from_config, update_args
 from train_helper import generate_replay
-
-from evaluate import make_env_creator, make_agent_creator
 
 CURRICULUM_FILE = "neurips23_evaluation/heldout_task_with_embedding.pkl"
 

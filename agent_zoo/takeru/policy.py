@@ -1,11 +1,13 @@
-import torch
-import torch.nn.functional as F
+import logging
 
 import pufferlib
 import pufferlib.emulation
 import pufferlib.models
-
+import torch
+import torch.nn.functional as F
 from nmmo.entity.entity import EntityState
+
+logger = logging.getLogger(__name__)
 
 EVAL_MODE = False
 # print(f"** EVAL_MODE {EVAL_MODE}")
@@ -107,9 +109,7 @@ class ReducedTileEncoder(torch.nn.Module):
 		tile = F.relu(self.tile_conv_1(tile))
 		tile = F.relu(self.tile_conv_2(tile))
 		tile = tile.contiguous().view(agents, -1)
-		tile = F.relu(self.tile_fc(tile))
-
-		return tile
+		return F.relu(self.tile_fc(tile))
 
 
 class ReducedPlayerEncoder(torch.nn.Module):
@@ -209,7 +209,7 @@ class ReducedPlayerEncoder(torch.nn.Module):
 	def _debug(self, agents):
 		agents_max, _ = torch.max(agents, dim=-2)
 		agents_max, _ = torch.max(agents_max, dim=-2)
-		print(f"agents_max {agents_max.tolist()}")
+		logger.debug("agents_max %s", agents_max.tolist())
 
 
 class ReducedItemEncoder(torch.nn.Module):
@@ -254,8 +254,7 @@ class ReducedItemEncoder(torch.nn.Module):
 		continuous = items[:, :, self.continuous_idxs] / self.continuous_scale
 
 		item_embeddings = torch.cat([discrete, continuous], dim=-1).float()
-		item_embeddings = self.fc(item_embeddings)
-		return item_embeddings
+		return self.fc(item_embeddings)
 
 
 class InventoryEncoder(torch.nn.Module):

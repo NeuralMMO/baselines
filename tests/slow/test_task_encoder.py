@@ -1,16 +1,28 @@
 import random
+import tempfile
 import unittest
+from pathlib import Path
+
+import pytest
 
 import curriculum_generation.manual_curriculum
 from curriculum_generation.task_encoder import TaskEncoder
 
+pytestmark = pytest.mark.slow
+
 LLM_CHECKPOINT = "deepseek-ai/deepseek-coder-1.3b-instruct"
-CURRICULUM_FILE_PATH = "curriculum_with_embedding.pkl"
 
 # NOTE: different LLMs will give different embedding dimensions
 
 
 class TestTaskEncoder(unittest.TestCase):
+	def setUp(self):
+		self._tmp = tempfile.TemporaryDirectory()
+		self.tmp_path = Path(self._tmp.name)
+
+	def tearDown(self):
+		self._tmp.cleanup()
+
 	@classmethod
 	def setUpClass(cls):
 		cls.task_encoder = TaskEncoder(
@@ -33,8 +45,11 @@ class TestTaskEncoder(unittest.TestCase):
 		self.assertEqual(len(sample[0].embedding), embed_dim)
 
 	def test_task_encoder_api(self):
+		# Write into pytest's temp dir so the test never overwrites the real
+		# curriculum pickle used by training.
+		save_to_file = str(self.tmp_path / "curriculum_with_embedding.pkl")
 		task_spec_with_embedding = self.task_encoder.get_task_embedding(
-			curriculum_generation.manual_curriculum.curriculum, save_to_file=CURRICULUM_FILE_PATH
+			curriculum_generation.manual_curriculum.curriculum, save_to_file=save_to_file
 		)
 
 		for single_spec in task_spec_with_embedding:

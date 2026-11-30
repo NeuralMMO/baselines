@@ -1,15 +1,12 @@
 """Manual test for creating learning curriculum manually"""
 
-from typing import List
-
 from nmmo.systems import skill as s
 from nmmo.task.base_predicates import AttainSkill, CountEvent, EarnGold, TickGE
 from nmmo.task.task_spec import TaskSpec
 
-
 CURRICULUM_FILE_PATH = "neurips23_evaluation/sample_eval_task_with_embedding.pkl"
 
-curriculum: List[TaskSpec] = []
+curriculum: list[TaskSpec] = []
 
 # Stay alive as long as possible
 curriculum.append(TaskSpec(eval_fn=TickGE, eval_fn_kwargs={"num_tick": 1024}))
@@ -52,8 +49,8 @@ for skill in s.COMBAT_SKILL + s.HARVEST_SKILL:
 curriculum.append(TaskSpec(eval_fn=EarnGold, eval_fn_kwargs={"amount": 50}))
 
 if __name__ == "__main__":
-	from neurips23_evaluation import sample_evaluation_task as curriculum
 	from curriculum_generation.task_encoder import TaskEncoder
+	from neurips23_evaluation import sample_evaluation_task as curriculum
 
 	LLM_CHECKPOINT = "deepseek-ai/deepseek-coder-1.3b-instruct"
 

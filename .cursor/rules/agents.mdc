@@ -1,0 +1,8 @@
+---
+description: Project rules for this repository
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repository root and follow it exactly. It is the single
+source of truth. Skills are in `.agents/skills/`; the files in `.cursor/skills/`
+are generated redirects.

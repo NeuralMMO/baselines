@@ -65,9 +65,12 @@ class RewardWrapper(BaseStatWrapper):
 
 		# Add "Healing" score based on health increase and decrease, due to food and water
 		healing_bonus = 0
-		if self.heal_bonus_weight > 0 and agent_id in realm.players:
-			if realm.players[agent_id].resources.health_restore > 0:
-				healing_bonus = self.heal_bonus_weight
+		if (
+			self.heal_bonus_weight > 0
+			and agent_id in realm.players
+			and realm.players[agent_id].resources.health_restore > 0
+		):
+			healing_bonus = self.heal_bonus_weight
 
 		# Unique event-based rewards, similar to exploration bonus
 		# The number of unique events are available in self._unique_events[agent_id]

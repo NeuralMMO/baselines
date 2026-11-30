@@ -1,12 +1,11 @@
-from typing import List
 from collections import defaultdict
-import numpy as np
 
+import numpy as np
 from nmmo.task import task_spec as ts
 
 
 class LearnableTaskSampler:
-	def __init__(self, task_spec: List[ts.TaskSpec], average_window=50):
+	def __init__(self, task_spec: list[ts.TaskSpec], average_window=50):
 		self.task_spec = task_spec
 		self.name_to_spec = {single_spec.name: single_spec for single_spec in self.task_spec}
 		self.task_stats = {}
@@ -15,7 +14,7 @@ class LearnableTaskSampler:
 	def reset(self):
 		self.task_stats = {}
 
-	def add_tasks(self, task_spec: List[ts.TaskSpec]):
+	def add_tasks(self, task_spec: list[ts.TaskSpec]):
 		# so that the stats for the new tasks can be tracked
 		for new_spec in task_spec:
 			if new_spec.name not in self.name_to_spec:
@@ -49,7 +48,7 @@ class LearnableTaskSampler:
 		max_completed=0.8,  # filter out easy tasks
 		min_completed=0.05,  # filter out harder tasks
 		min_rcnt_rate=0.1,  # reward signal generating
-	) -> List[ts.TaskSpec]:
+	) -> list[ts.TaskSpec]:
 		learnable = []
 		for spec_name, stat in self.task_stats.items():
 			completion_rate = np.mean(stat["completed"])
@@ -68,7 +67,7 @@ class LearnableTaskSampler:
 		num_tasks,
 		random_ratio=0.5,
 		reset_sampling_weight=True,
-	) -> List[ts.TaskSpec]:
+	) -> list[ts.TaskSpec]:
 		task_spec = []
 		if 0 <= random_ratio < 1:
 			num_learnable = round(num_tasks * (1 - random_ratio))

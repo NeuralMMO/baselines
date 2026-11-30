@@ -1,3 +1,2 @@
-from .policy import Policy
-from .policy import Recurrent
+from .policy import Policy, Recurrent
 from .reward_wrapper import RewardWrapper

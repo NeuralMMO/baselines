@@ -1,7 +1,7 @@
-import os
+import argparse
 import json
 import logging
-import argparse
+import os
 
 import numpy as np
 import polars as pl
@@ -88,7 +88,7 @@ def process_eval_files(policy_store_dir, eval_prefix):
 		mode = file.split("_")[1]
 		random_seed = file.split("_")[2].replace(".json", "")
 
-		with open(os.path.join(policy_store_dir, file), "r") as f:
+		with open(os.path.join(policy_store_dir, file)) as f:
 			data = json.load(f)
 
 		for pol_name, pol_data in data.items():

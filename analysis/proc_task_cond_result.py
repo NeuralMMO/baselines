@@ -1,15 +1,14 @@
-import os
 import argparse
+import os
 from collections import defaultdict
 
 import dill
 import numpy as np
 import polars as pl
-from tqdm import tqdm
-
 from nmmo.lib.event_code import EventCode
 from nmmo.systems.item import ALL_ITEM
 from nmmo.systems.skill import COMBAT_SKILL, HARVEST_SKILL
+from tqdm import tqdm
 
 CODE_TO_EVENT = {v: k for k, v in EventCode.__dict__.items() if not k.startswith("_")}
 
@@ -23,10 +22,10 @@ def event_key_to_str(event_key):
 	if event_key[0] == EventCode.LEVEL_UP:
 		return f"LEVEL_{SKILL_ID_TO_NAME[event_key[1]]}"
 
-	elif event_key[0] == EventCode.SCORE_HIT:
+	if event_key[0] == EventCode.SCORE_HIT:
 		return f"ATTACK_NUM_{SKILL_ID_TO_NAME[event_key[1]]}"
 
-	elif event_key[0] in [
+	if event_key[0] in [
 		EventCode.HARVEST_ITEM,
 		EventCode.CONSUME_ITEM,
 		EventCode.EQUIP_ITEM,
@@ -35,14 +34,13 @@ def event_key_to_str(event_key):
 	]:
 		return f"{CODE_TO_EVENT[event_key[0]]}_{ITEM_ID_TO_NAME[event_key[1]]}"
 
-	elif event_key[0] == EventCode.GO_FARTHEST:
+	if event_key[0] == EventCode.GO_FARTHEST:
 		return "3_PROGRESS_TO_CENTER"
 
-	elif event_key[0] == EventCode.AGENT_CULLED:
+	if event_key[0] == EventCode.AGENT_CULLED:
 		return "2_AGENT_LIFESPAN"
 
-	else:
-		return CODE_TO_EVENT[event_key[0]]
+	return CODE_TO_EVENT[event_key[0]]
 
 
 def extract_task_name(task_str):
@@ -55,7 +53,8 @@ def gather_agent_events_by_task(data_dir):
 	data_by_task = defaultdict(list)
 	file_list = [f for f in os.listdir(data_dir) if f.endswith(".metadata.pkl")]
 	for file_name in tqdm(file_list):
-		data = dill.load(open(f"{data_dir}/{file_name}", "rb"))
+		with open(f"{data_dir}/{file_name}", "rb") as f:
+			data = dill.load(f)
 		final_tick = data["tick"]
 
 		for agent_id, vals in data["event_stats"].items():

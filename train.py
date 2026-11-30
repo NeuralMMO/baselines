@@ -11,6 +11,7 @@ import yaml
 
 import syllabus_wrapper
 import torch_compat  # noqa: F401  (restores weights_only=False for torch.load)
+from config_utils import merge_config
 from reinforcement_learning import environment
 from train_helper import generate_replay, init_wandb, sweep, train
 
@@ -30,21 +31,7 @@ BASELINE_CURRICULUM = "curriculum_generation/curriculum_with_embedding.pkl"
 def load_from_config(agent, debug=False):
 	with open("config.yaml") as f:
 		config = yaml.safe_load(f)
-	default_keys = (
-		"env train policy recurrent sweep_metadata sweep_metric sweep wandb reward_wrapper".split()
-	)
-	defaults = {key: config.get(key, {}) for key in default_keys}
-
-	debug_config = config.get("debug", {}) if debug else {}
-	agent_config = config[agent]
-
-	combined_config = {}
-	for key in default_keys:
-		agent_subconfig = agent_config.get(key, {})
-		debug_subconfig = debug_config.get(key, {})
-		combined_config[key] = {**defaults[key], **agent_subconfig, **debug_subconfig}
-
-	return pufferlib.namespace(**combined_config)
+	return pufferlib.namespace(**merge_config(config, agent, debug))
 
 
 def get_init_args(fn):
@@ -57,12 +44,12 @@ def get_init_args(fn):
 			continue
 		if name in ("agent_id", "is_multiagent"):  # Postprocessor args
 			continue
-		if param.kind == inspect.Parameter.VAR_POSITIONAL:
+		if (
+			param.kind == inspect.Parameter.VAR_POSITIONAL
+			or param.kind == inspect.Parameter.VAR_KEYWORD
+		):
 			continue
-		elif param.kind == inspect.Parameter.VAR_KEYWORD:
-			continue
-		else:
-			args[name] = param.default if param.default is not inspect.Parameter.empty else None
+		args[name] = param.default if param.default is not inspect.Parameter.empty else None
 	return args
 
 
@@ -70,7 +57,9 @@ def setup_agent(module_name):
 	try:
 		agent_module = importlib.import_module(f"agent_zoo.{module_name}")
 	except ModuleNotFoundError:
-		raise ValueError(f"Agent module {module_name} not found under the agent_zoo directory.")
+		raise ValueError(
+			f"Agent module {module_name} not found under the agent_zoo directory."
+		) from None
 
 	recurrent_policy = getattr(agent_module, "Recurrent", None)
 
@@ -169,7 +158,7 @@ if __name__ == "__main__":
 	logging.basicConfig(level=logging.INFO)
 	parser = argparse.ArgumentParser(description="Parse environment argument", add_help=False)
 	parser.add_argument(
-		"-m", "--mode", type=str, default="train", choices="train sweep replay".split()
+		"-m", "--mode", type=str, default="train", choices=["train", "sweep", "replay"]
 	)
 	parser.add_argument(
 		"-a", "--agent", type=str, default="neurips23_start_kit", help="Agent module to use"
@@ -199,7 +188,7 @@ if __name__ == "__main__":
 		"--vectorization",
 		type=str,
 		default="multiprocessing",
-		choices="serial multiprocessing ray".split(),
+		choices=["serial", "multiprocessing", "ray"],
 	)
 	parser.add_argument("--no-recurrence", action="store_true", help="Do not use recurrence")
 	if DEBUG:
@@ -230,7 +219,9 @@ if __name__ == "__main__":
 		# NOTE: Setting use_custom_reward to False will ignore the agent's custom reward
 		# and only use the env-provided reward from the curriculum tasks
 		args.reward_wrapper.use_custom_reward = False
-		syllabus, env_creator = syllabus_wrapper.make_syllabus_env_creator(args, agent_module)
+		syllabus, env_creator = syllabus_wrapper.make_syllabus_env_creator(
+			args, agent_module, environment.make_env_creator
+		)
 	else:
 		args.env.curriculum_file_path = args.curriculum
 		env_creator = environment.make_env_creator(reward_wrapper_cls=agent_module.RewardWrapper)

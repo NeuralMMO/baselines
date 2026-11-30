@@ -1,7 +1,5 @@
 """Manual test for creating learning curriculum manually"""
 
-from typing import List
-
 import nmmo.lib.material as m
 import nmmo.systems.item as Item
 import nmmo.systems.skill as Skill
@@ -50,7 +48,7 @@ TOOL_FOR_SKILL = {
 	Skill.Alchemy: Item.Chisel,
 }
 
-curriculum: List[TaskSpec] = []
+curriculum: list[TaskSpec] = []
 
 # The default task: stay alive for the whole episode
 curriculum.append(TaskSpec(eval_fn=TickGE, eval_fn_kwargs={"num_tick": 1024}))

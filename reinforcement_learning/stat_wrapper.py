@@ -1,9 +1,7 @@
-import numpy as np
-
-from pettingzoo.utils.wrappers.base_parallel import BaseParallelWrapper
-
-from nmmo.lib.event_code import EventCode
 import nmmo.systems.item as Item
+import numpy as np
+from nmmo.lib.event_code import EventCode
+from pettingzoo.utils.wrappers.base_parallel import BaseParallelWrapper
 
 
 class BaseStatWrapper(BaseParallelWrapper):

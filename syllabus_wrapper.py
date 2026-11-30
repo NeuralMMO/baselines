@@ -14,11 +14,10 @@ from syllabus.curricula import SequentialCurriculum
 from syllabus.task_space import TaskSpace
 
 
-def make_syllabus_env_creator(args, agent_module):
-	# Imported here to avoid a circular import with reinforcement_learning.environment
-	from reinforcement_learning import environment
-
-	sample_env_creator = environment.make_env_creator(
+def make_syllabus_env_creator(args, agent_module, make_env_creator):
+	# `make_env_creator` is injected so this module does not import
+	# reinforcement_learning.environment, which already imports this module.
+	sample_env_creator = make_env_creator(
 		reward_wrapper_cls=agent_module.RewardWrapper, syllabus_wrapper=True
 	)
 	sample_env = sample_env_creator(env=args.env, reward_wrapper=args.reward_wrapper)
@@ -28,7 +27,7 @@ def make_syllabus_env_creator(args, agent_module):
 	curriculum = MultiagentSharedCurriculumWrapper(curriculum, sample_env.possible_agents)
 	curriculum = make_multiprocessing_curriculum(curriculum)
 
-	return curriculum, environment.make_env_creator(
+	return curriculum, make_env_creator(
 		reward_wrapper_cls=agent_module.RewardWrapper, syllabus=curriculum
 	)
 

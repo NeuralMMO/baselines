@@ -1,13 +1,12 @@
+import logging
 import os
 import time
-import logging
 
 import dill
-import wandb
-import torch
 import numpy as np
-
 import pufferlib.policy_pool as pp
+import torch
+import wandb
 from nmmo.render.replay_helper import FileReplayHelper
 from nmmo.task.task_spec import make_task_from_spec
 
@@ -128,7 +127,7 @@ def generate_replay(args, env_creator, agent_creator, stop_when_all_complete_tas
 	)
 
 	# Set up the replay helper
-	o, r, d, t, i, env_id, mask = data.pool.recv()  # This resets the env
+	o, r, d, _t, _i, env_id, _mask = data.pool.recv()  # This resets the env
 	replay_helper = FileReplayHelper()
 	nmmo_env = data.pool.multi_envs[0].envs[0].env.env
 	nmmo_env.realm.record_replay(replay_helper)
@@ -183,7 +182,7 @@ def generate_replay(args, env_creator, agent_creator, stop_when_all_complete_tas
 					next_lstm_state[1][:, env_id],
 				)
 
-			actions, logprob, value, next_lstm_state = data.policy_pool.forwards(
+			actions, _logprob, value, next_lstm_state = data.policy_pool.forwards(
 				o.to(data.device), next_lstm_state
 			)
 
@@ -195,7 +194,7 @@ def generate_replay(args, env_creator, agent_creator, stop_when_all_complete_tas
 			value = value.flatten()
 
 			data.pool.send(actions.cpu().numpy())
-			o, r, d, t, i, env_id, mask = data.pool.recv()
+			o, r, d, _t, _i, env_id, _mask = data.pool.recv()
 
 		num_alive = len(nmmo_env.agents)
 		task_done = sum(1 for task in nmmo_env.tasks if task.completed)

@@ -1,5 +1,4 @@
 import numpy as np
-
 from nmmo.entity.entity import EntityState
 
 from reinforcement_learning.stat_wrapper import BaseStatWrapper

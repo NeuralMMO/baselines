@@ -87,8 +87,7 @@ def make_env_creator(task_file, mode):
 				"early_stop_agent_num": 0,
 			},
 		)
-		env = pufferlib.emulation.PettingZooPufferEnv(env)
-		return env
+		return pufferlib.emulation.PettingZooPufferEnv(env)
 
 	return env_creator
 

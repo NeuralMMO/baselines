@@ -1,0 +1,52 @@
+# Machine-readable architecture. `tach check` fails on imports outside these
+# declared dependencies and on cycles. Keep this file in sync with the module
+# map in docs/ARCHITECTURE.md.
+source_roots = ["."]
+root_module = "ignore"
+exact = false
+forbid_circular_dependencies = true
+exclude = ["tests/**", "scripts/**", "*.egg-info/**", "__pycache__/**"]
+
+[[modules]]
+path = "agent_zoo"
+depends_on = ["reinforcement_learning"]
+
+[[modules]]
+path = "reinforcement_learning"
+depends_on = ["syllabus_wrapper"]
+
+[[modules]]
+path = "syllabus_wrapper"
+depends_on = []
+
+[[modules]]
+path = "curriculum_generation"
+depends_on = []
+
+[[modules]]
+path = "neurips23_evaluation"
+depends_on = ["curriculum_generation"]
+
+[[modules]]
+path = "analysis"
+depends_on = ["train", "train_helper", "evaluate"]
+
+[[modules]]
+path = "train"
+depends_on = ["reinforcement_learning", "syllabus_wrapper", "train_helper", "config_utils", "torch_compat"]
+
+[[modules]]
+path = "train_helper"
+depends_on = ["reinforcement_learning"]
+
+[[modules]]
+path = "evaluate"
+depends_on = ["agent_zoo", "reinforcement_learning", "train", "torch_compat"]
+
+[[modules]]
+path = "config_utils"
+depends_on = []
+
+[[modules]]
+path = "torch_compat"
+depends_on = []

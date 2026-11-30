@@ -11,7 +11,6 @@
 from nmmo.task.base_predicates import CountEvent, InventorySpaceGE, TickGE, norm
 from nmmo.task.task_spec import TaskSpec, check_task_spec
 
-
 ##############################################################################
 # Use pre-built eval functions and TaskSpec class to define each training task
 # See manual_curriculum.py for detailed examples based on pre-built eval fns

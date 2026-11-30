@@ -1,16 +1,15 @@
 import ast
+import gc
 import inspect
 import os
-import gc
 from types import ModuleType
-from typing import List
 
 import dill
-import torch
 import numpy as np
+import torch
 from nmmo.task import task_spec as ts
 from tqdm import tqdm
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
 
 def extract_module_fn(module: ModuleType):
@@ -63,7 +62,7 @@ class TaskEncoder:
 		"""Update the module context, extracting function dictionary."""
 		self._fn_dict = extract_module_fn(context)
 
-	def _get_embedding(self, prompts: List[str]) -> list:
+	def _get_embedding(self, prompts: list[str]) -> list:
 		"""
 		Compute the embeddings of tasks.
 
@@ -125,16 +124,17 @@ class TaskEncoder:
 		A string representing the task prompt.
 		"""
 		eval_src, deps_src = self._get_task_deps_src(eval_fn)
-		task_specific_prompt = f"""Your goal is to explain what an agent must accomplish in the neural MMO.
+		return f"""Your goal is to explain what an agent must accomplish in the neural MMO.
         Neural MMO is a research platform simulating populations of agents in virtual worlds.
         The reward from this function goes to {reward_to}.
         The function name is {eval_fn.__name__}. These are the arguments that the function takes {eval_fn_kwargs}.
         The function source code is \n####\n{eval_src}#### .
         This function calls these other functions \n####\n{deps_src}#### .
         The agent's goal is"""
-		return task_specific_prompt
 
-	def get_task_embedding(self, task_spec_list: List[ts.TaskSpec], save_to_file: str = None):
+	def get_task_embedding(
+		self, task_spec_list: list[ts.TaskSpec], save_to_file: str | None = None
+	):
 		"""
 		Compute embeddings for given task specifications and save them to file.
 
@@ -154,7 +154,7 @@ class TaskEncoder:
 		]
 		embeddings = self._get_embedding(prompts)
 
-		for single_spec, embedding in zip(task_spec_list, embeddings):
+		for single_spec, embedding in zip(task_spec_list, embeddings, strict=False):
 			single_spec.embedding = embedding
 
 		if save_to_file:  # use save_to_file as the file name
