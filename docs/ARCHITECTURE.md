@@ -59,6 +59,7 @@ Contents:
 | `neurips23_evaluation`   | Held-out task definitions                                                                              | `curriculum_generation`                                                  |
 | `analysis`               | Offline result processing                                                                              | `evaluate`, `train`, `train_helper`                                      |
 | `llm_harness`            | System One decision-model harness: state compiler, legal menu, questions, HTTP client, live debug view | nothing first-party                                                      |
+| `jev_agents`             | Jev survivors in Jevler2's role: personalities, multi-tick options, help requests, danger/fit/reflection, team goal | `llm_harness` (menu ids, `SystemOneClient`)                              |
 | `train`                  | Training entry point                                                                                   | `reinforcement_learning`, `train_helper`, `config_utils`, `torch_compat` |
 | `train_helper`           | Replay and training helpers                                                                            | `reinforcement_learning`                                                 |
 | `evaluate`               | Evaluation entry point                                                                                 | `agent_zoo`, `reinforcement_learning`, `train`, `torch_compat`           |
@@ -656,6 +657,30 @@ writes `score_summary.tsv`, `score_task_summary.tsv`,
   defaults < agent < debug; missing agent raises `KeyError`.
 - `torch_compat.py` — on import, `torch.load = partial(torch.load, weights_only=False)`.
 - `sitecustomize.py` — installs `rich.traceback` on interpreter startup.
+
+### 5.11 `jev_agents/` (Jev survivors)
+
+Jev-controlled survivors that play the role of the survivors in the Jevler2 survival
+game. `scripts/play_jev_agents.py` runs a game; `config/jev_agents.json` holds the
+settings and `config/personalities.json` the Jevler2 presets (copied verbatim).
+
+| Module | Role | Imports nmmo |
+| --- | --- | --- |
+| `rules.py` | Material, item, reach and food constants of nmmo 2.1.2 | no |
+| `view.py` | `Body`, `Being`, `Thing`, `Offer`, `View`: what one survivor knows at one tick | no |
+| `survivor.py` | Options in Jevler2's `{id, type, target, desc, dist}` shape, the per-tick executor, events | no |
+| `brain.py` | Triggers (idle, interval, attacked, hungry), validation at apply time, reflection, fit, logging | no |
+| `board.py` | Context building from `prompts/`, help requests, true danger, scheduling, budget, batching | no |
+| `providers.py` | `SystemOneProvider` (over `llm_harness.systemone`), `BuiltinProvider`, `RandomProvider` | no |
+| `fake.py` | `FakeTransport`: an offline System One for dry runs and tests | no |
+| `world.py` | The env (team spawn via `TeamLoader`, the goal as one team task), views, damage previews | **yes** |
+| `live.py` | The live viewer's server and game runner (`viewer/live.html`; `launcher/` holds the Windows C launcher and the Linux/macOS shell launcher, built by `scripts/build_launcher.py`) | when a game starts |
+
+Every action reaching `env.step` is a menu id from `llm_harness.actions.options_from_masks`,
+so it is legal by construction. A chosen option that is no longer offered when the answer
+arrives is logged with `valid: false` and `"chosen action no longer valid"`; errors stay in
+the log too. The decision JSONL keeps Jevler2's field names (`fit_score`, `fit_of`,
+`true_danger`, `usage`, `latency_ms`, `trigger`, `batch`, `budget_fallback`).
 
 ---
 

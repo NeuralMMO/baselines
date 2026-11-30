@@ -147,3 +147,60 @@ costs nothing beyond a few kilobytes per tick.
 
 The pure layers are covered by `tests/fast/test_llm_harness_*.py`, which import
 neither nmmo nor the network.
+
+## Jev survivors
+
+`jev_agents/` puts Jev in the role the survivors play in the Jevler2 survival game,
+on top of `llm_harness`. Three survivors (Ada, Bram, Cleo) start together, each with a
+Jevler2 personality preset, and share a group goal: by default, harvest 3 rations,
+3 potions and 2 whetstones together, tracked as one nmmo team task.
+
+```
+python scripts/play_jev_agents.py                          # offline bot, free
+python scripts/play_jev_agents.py --provider fake          # the System One path, offline
+python scripts/play_jev_agents.py --provider systemone --ticks 300 --env-file .env
+python -m pytest tests/fast -q -k jev_agents               # no nmmo, no network
+python scripts/bench_viewer.py                             # reader for data/benchmarks/ at http://127.0.0.1:8766
+```
+
+### Watch it live (Windows, Linux, macOS)
+
+Set up once (creates `.venv` with Python 3.10 and Neural MMO 2.1.2; uses `uv` if you
+have it):
+
+```
+python scripts/setup_jev.py          # Windows
+python3 scripts/setup_jev.py         # Linux / macOS
+```
+
+On Linux and macOS, Neural MMO 2.1.2 installs from source and needs a C compiler:
+`sudo apt install build-essential` (Debian/Ubuntu), `sudo dnf install gcc` (Fedora), or
+`xcode-select --install` (macOS). The setup script says so if one is missing.
+
+Then build the double-click launcher on the machine that will use it:
+
+| System | Command | Result |
+| --- | --- | --- |
+| Windows | `python scripts/build_launcher.py` (needs `pip install ziglang`) | `build\JevSurvivors.exe` |
+| macOS | `python3 scripts/build_launcher.py` | `build/JevSurvivors.app` |
+| Linux | `python3 scripts/build_launcher.py [--install]` | `build/jev-survivors.desktop` (`--install` adds it to the applications menu) |
+
+Double-click it, or run `python scripts/jev_live.py` (`.venv/bin/python` on Linux and
+macOS, `.venv\Scripts\python.exe` on Windows). Your browser opens the live viewer at
+http://127.0.0.1:8790 (or the next free port). Pick the offline bot, fake Jev or real Jev
+and press Start. You see the map with the survivors, creatures and resources, each
+survivor's HP, food, water and current option, and Jev's decisions (choice probabilities,
+danger, fit) as they happen. Pause, Step, the speed, the camera and Stop work during the
+game.
+
+- `play_jev_agents.py --live [options]` starts a game set up on the command line in the
+  same viewer.
+- `python scripts/smoke_jev_live.py` plays a short game through the viewer's API and checks
+  it (`--attach` uses a viewer a launcher started). CI runs it, with setup, tests, games and
+  the launcher, on Linux, macOS and Windows: `.github/workflows/jev-agents.yml`.
+- Keep the launcher in this folder or `build/`; it starts `.venv`'s Python from here.
+  The macOS app is not signed, but a locally built app opens without a warning.
+- A real Jev game reads `TYPESAFE_API_KEY` from the environment, this repo's `.env`, or a
+  sibling `Jevler2/.env`. The page only says whether a key was found. A game stops by
+  itself when no viewer has been open for 60 s, and a viewer started from a launcher quits
+  two minutes after the last page closes.
