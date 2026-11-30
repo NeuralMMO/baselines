@@ -1,0 +1,5 @@
+# Benchmark data stays on your machine: everything in data/ is ignored except this file
+# and the README. Share results as a report, not as raw logs (they hold every prompt).
+*
+!.gitignore
+!README.md

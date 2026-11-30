@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jev survivor benchmarks</title>
+<style>
+  :root {
+    --paper: #f3efe6;
+    --card: #fffdf8;
+    --ink: #1d1a16;
+    --muted: #6d645b;
+    --line: #e2d9cc;
+    --goal: #1d6b45;
+    --goal-bg: #e5f4eb;
+    --dead: #9c342c;
+    --dead-bg: #f8e6e3;
+    --timeout: #8a5a12;
+    --timeout-bg: #f8efd8;
+    --other: #3d4c63;
+    --accent: #23415f;
+    --fit-high: #1a7f37;
+    --fit-mid: #e8890c;
+    --fit-low: #c62828;
+    --shadow: 0 1px 0 rgba(40, 30, 15, 0.04);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font: 15px/1.45 "Segoe UI", Candara, sans-serif; font-variant-numeric: tabular-nums;
+  }
+  header {
+    position: sticky; top: 0; z-index: 5;
+    display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    padding: 14px 22px; background: rgba(243, 239, 230, 0.94);
+    border-bottom: 1px solid var(--line); backdrop-filter: blur(8px);
+  }
+  h1 { font: 600 22px/1.1 Palatino, "Palatino Linotype", Georgia, serif; margin: 0; }
+  h1 span { display: block; margin-top: 3px; font: 12px/1.3 "Segoe UI", sans-serif; color: var(--muted); font-weight: 400; }
+  .nav { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--card); vertical-align: middle; }
+  .nav button { border: 0; border-radius: 0; padding: 6px 13px; }
+  .nav button.on { background: var(--accent); color: white; }
+  .nav button + button { border-left: 1px solid var(--line); }
+  button {
+    font: inherit; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer;
+  }
+  button:hover { border-color: #c9bba8; }
+  button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  main { padding: 18px 22px 48px; max-width: 1440px; margin: 0 auto; }
+  .folder-menu { margin: 0 0 12px; }
+  .folder-menu summary {
+    width: fit-content; cursor: pointer; list-style: none;
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+  }
+  .folder-menu summary::-webkit-details-marker { display: none; }
+  .folder-menu[open] summary { margin-bottom: 8px; }
+  .batches { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+  .batches label {
+    display: flex; gap: 6px; align-items: center; background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer; box-shadow: var(--shadow);
+  }
+  .batches label.off { color: var(--muted); background: transparent; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  input[type="search"] {
+    font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); min-width: 220px;
+  }
+  .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { position: sticky; top: 0; background: #faf7f1; font-size: 12px; color: var(--muted); font-weight: 650; }
+  th.row, td.row { position: sticky; left: 0; background: #faf7f1; min-width: 200px; z-index: 1; }
+  td.row button { border: 0; background: transparent; padding: 0; border-radius: 0; text-align: left; cursor: pointer; }
+  td.row button strong, td.row strong { display: block; }
+  td.row em { font-style: normal; color: var(--muted); font-size: 12px; }
+  td.rate { cursor: pointer; min-width: 120px; }
+  td.rate:hover { outline: 2px solid #d7c6ae; outline-offset: -2px; }
+  .bar { height: 7px; border-radius: 99px; background: #efe6d8; margin-top: 4px; overflow: hidden; max-width: 160px; }
+  .bar > span { display: block; height: 100%; background: var(--goal); }
+  .sub { color: var(--muted); font-size: 12px; }
+  .crumb { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 650; }
+  .pill.goal { background: var(--goal-bg); color: var(--goal); }
+  .pill.dead { background: var(--dead-bg); color: var(--dead); }
+  .pill.timeout { background: var(--timeout-bg); color: var(--timeout); }
+  .pill.other { background: #e7edf4; color: var(--other); }
+  .runs tr.pick td { background: #f4ecdf; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
+  .log-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 6px; }
+  .log-card h2 { font: 600 18px/1.2 Palatino, Georgia, serif; margin: 0 0 4px; }
+  .log-card h3 { font-size: 14px; margin: 12px 0 4px; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; align-items: center; }
+  .filters button.on { background: var(--accent); color: white; border-color: var(--accent); }
+  .filter-rows { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+  .filter-rows .sub { min-width: 88px; }
+  .entry { display: grid; grid-template-columns: 54px 92px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .entry .who { font-weight: 650; }
+  .entry .who small { display: block; font-weight: 400; color: var(--muted); }
+  .entry.error { background: var(--dead-bg); margin: 0 -8px; padding: 7px 8px; border-radius: 8px; }
+  .entry.event { color: var(--muted); }
+  .probs { color: var(--muted); font-size: 12px; }
+  .entry details { margin-top: 4px; }
+  .entry pre {
+    white-space: pre-wrap; font: 12px/1.4 ui-monospace, Consolas, monospace;
+    background: #f6f1e8; padding: 8px; border-radius: 8px; max-height: 320px; overflow: auto;
+  }
+  .diff td.match { color: var(--muted); }
+  .diff td.miss { background: #f8efd8; }
+  .empty { color: var(--muted); padding: 24px; }
+  .notice { background: var(--timeout-bg); color: var(--timeout); border: 1px solid #e2c98a; border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; }
+  .fit { font-weight: 650; }
+  .fit.high { color: var(--fit-high); }
+  .fit.medium { color: var(--fit-mid); }
+  .fit.low { color: var(--fit-low); }
+  .fitbar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; margin-top: 3px; background: #efe6d8; max-width: 140px; }
+  .fitbar span { display: block; height: 100%; }
+  .fitbar .high { background: var(--fit-high); }
+  .fitbar .medium { background: var(--fit-mid); }
+  .fitbar .low { background: var(--fit-low); }
+  .model-tag { font-weight: 400; color: var(--accent); margin-top: 2px; }
+  .head-personality { color: var(--ink); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-right: 3px; }
+  code { font: 12px ui-monospace, Consolas, monospace; background: #f6f1e8; padding: 1px 4px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jev survivor benchmarks<span id="status">Loading saved runs…</span></h1>
+  <div>
+    <nav class="nav" aria-label="View">
+      <button data-view="scenarios" class="on">Scenarios</button><button data-view="people">Personalities</button><button data-view="batches">Batches</button>
+    </nav>
+    <button id="back" hidden>Back</button>
+    <button id="refresh">Rescan folders</button>
+  </div>
+</header>
+<main id="app"></main>
+<script>
+const state = {
+  root: "", batches: [], selected: new Set(), view: "scenarios", foldersOpen: false,
+  hideModels: new Set(), hidePersonalities: new Set(),
+  scenario: "", focusBatch: "", runs: [], pinned: [], logs: [], character: "",
+  fitHigh: 1.8, fitMedium: 1.0,
+};
+const PERSONALITY_ORDER = ["none", "cautious", "greedy", "altruist", "loner", "aggressive", "researcher", "farmer"];
+const BAND_WORDS = { high: "fits the personality", medium: "neutral", low: "does not fit the personality" };
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function fmt(value, digits = 1) {
+  if (value === null || value === undefined || value === "") return "—";
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n.toFixed(digits).replace(/\.0+$/, "");
+}
+function money(value) { return value ? `$${Number(value).toFixed(4)}` : "$0"; }
+function readStore(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } }
+function writeStore(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ } }
+
+function fitBand(value) { return value >= state.fitHigh ? "high" : value >= state.fitMedium ? "medium" : "low"; }
+function fitText(fit) {
+  if (!fit) return `<span class="sub">no fit scores</span>`;
+  const band = fitBand(fit.mean);
+  const title = `${fit.n} scored choices: ${fmt(fit.high, 0)}% high, ${fmt(fit.medium, 0)}% medium, ${fmt(fit.low, 0)}% low`;
+  return `<span class="fit ${band}" title="${title}">fit ${fmt(fit.mean, 2)}</span>
+    <span class="sub">${fmt(fit.high, 0)} / ${fmt(fit.medium, 0)} / ${fmt(fit.low, 0)}%</span>
+    <div class="fitbar" title="${title}"><span class="high" style="width:${fit.high}%"></span><span class="medium" style="width:${fit.medium}%"></span><span class="low" style="width:${fit.low}%"></span></div>`;
+}
+function outcomePill(run) {
+  if (!run.finished) return `<span class="pill timeout">unfinished</span>`;
+  if (run.goal_done >= 1) return `<span class="pill goal">goal</span>`;
+  if (run.alive === 0) return `<span class="pill dead">all dead</span>`;
+  return `<span class="pill other">${fmt(100 * run.goal_done, 0)}% of goal</span>`;
+}
+function actionSummary(actions, limit = 4) {
+  const entries = Object.entries(actions || {}).sort((a, b) => b[1] - a[1]).slice(0, limit);
+  const total = Object.values(actions || {}).reduce((a, b) => a + b, 0) || 1;
+  return entries.length ? entries.map(([k, n]) => `${k} ${Math.round(100 * n / total)}%`).join(", ") : "—";
+}
+
+// ------------------------------------------------------------------ filters and batches
+function batchModels(b) { return b.models.length ? b.models : ["unknown"]; }
+function batchPeople(b) { return b.personalities.length ? b.personalities : ["none"]; }
+function batchVisible(b) {
+  if (!batchModels(b).some((m) => !state.hideModels.has(m))) return false;
+  return batchPeople(b).some((p) => !state.hidePersonalities.has(p));
+}
+function visibleBatches() { return state.batches.filter(batchVisible); }
+function selectedBatches() { return visibleBatches().filter((b) => state.selected.has(b.id)); }
+function modelOptions() { return [...new Set(state.batches.flatMap(batchModels))].sort(); }
+function personalityOptions() {
+  const found = new Set(state.batches.flatMap(batchPeople));
+  return PERSONALITY_ORDER.filter((p) => found.has(p)).concat([...found].filter((p) => !PERSONALITY_ORDER.includes(p)).sort());
+}
+function filterButton(label, on, attrs) { return `<button type="button" class="${on ? "on" : ""}" ${attrs}>${escapeHtml(label)}</button>`; }
+function allOn(hidden, options) { return options.length > 0 && options.every((v) => !hidden.has(v)); }
+function filterRows() {
+  if (!state.batches.length) return "";
+  const models = modelOptions();
+  const people = personalityOptions();
+  return `<div class="filter-rows">
+    <div class="filters"><span class="sub">Model</span>${filterButton("All", allOn(state.hideModels, models), 'data-all="model"')}${models.map((m) => filterButton(m, !state.hideModels.has(m), `data-model="${escapeHtml(m)}"`)).join("")}</div>
+    <div class="filters"><span class="sub">Personality</span>${filterButton("All", allOn(state.hidePersonalities, people), 'data-all="personality"')}${people.map((p) => filterButton(p, !state.hidePersonalities.has(p), `data-personality="${escapeHtml(p)}"`)).join("")}</div>
+  </div>`;
+}
+function batchPicker() {
+  if (!state.batches.length) {
+    return `<div class="empty">No runs yet in <code>${escapeHtml(state.root)}</code>. Write a batch with
+      <code>python scripts/play_jev_agents.py --log-dir data/benchmarks/&lt;batch&gt;</code> (one session file per run), then press Rescan folders.</div>`;
+  }
+  const batches = visibleBatches();
+  if (!batches.length) return `<p class="empty">No batches match these filters.</p>`;
+  const shown = batches.filter((b) => state.selected.has(b.id)).length;
+  const chips = batches.map((b) => {
+    const on = state.selected.has(b.id);
+    return `<label class="${on ? "" : "off"}" title="${escapeHtml(b.notes || b.id)}">
+      <input type="checkbox" data-batch="${escapeHtml(b.id)}" ${on ? "checked" : ""}>${escapeHtml(b.title)} <span class="sub">${b.runs} run${b.runs === 1 ? "" : "s"}</span></label>`;
+  }).join("");
+  return `<details id="folders" class="folder-menu" ${state.foldersOpen ? "open" : ""}>
+    <summary>Folders <span class="sub">${shown} of ${batches.length}</span></summary><div class="batches">${chips}</div></details>`;
+}
+function columnHead(b) {
+  const tags = [...b.adapters.filter((a) => a !== "systemone"), ...b.modes].map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("");
+  return `<th title="${escapeHtml(b.notes || b.id)}">
+    <div>${escapeHtml(b.title)}</div>
+    <div class="head-personality">${escapeHtml(batchPeople(b).join(", "))}</div>
+    <div class="model-tag">${escapeHtml(batchModels(b).join(", "))}</div>
+    <div>${tags} <span class="sub">${b.runs} runs</span></div></th>`;
+}
+function warnings(batches) {
+  const notes = [];
+  const unfinished = batches.reduce((n, b) => n + b.scenarios.reduce((m, s) => m + s.unfinished, 0), 0);
+  if (unfinished) notes.push(`${unfinished} run(s) have no episode end yet (still running, or stopped early); their goal and survival count as 0.`);
+  const fallback = batches.reduce((n, b) => n + b.scenarios.reduce((m, s) => m + s.fallback, 0), 0);
+  if (fallback) notes.push(`${fallback} decision(s) were made by the offline bot after the API budget ran out (budget_fallback).`);
+  if (batches.some((b) => b.adapters.includes("builtin"))) notes.push("Fit in offline-bot columns is the bot's own flag (3 when a personality rule changed its choice, else 1), not Jev's 0–3 rating: compare fit between Jev batches only.");
+  const models = new Set(batches.flatMap(batchModels));
+  if (models.size > 1) notes.push("These columns use different decision makers; compare them on the same seeds and run counts.");
+  return notes.map((n) => `<div class="notice">${escapeHtml(n)}</div>`).join("");
+}
+function statusText() {
+  const v = visibleBatches().length, t = state.batches.length;
+  return `${v === t ? `${t} batches` : `${v} of ${t} batches`} · ${state.root}`;
+}
+
+// ------------------------------------------------------------------ views
+function scenarioRows(batches) {
+  const map = new Map();
+  for (const b of batches) for (const s of b.scenarios) {
+    if (!map.has(s.scenario)) map.set(s.scenario, { scenario: s.scenario, goal: s.goal, cells: {} });
+    map.get(s.scenario).cells[b.id] = s;
+  }
+  return [...map.values()].sort((a, b) => a.scenario.localeCompare(b.scenario));
+}
+function renderScenarios() {
+  const keepFocus = document.activeElement && document.activeElement.id === "filter";
+  const query = (($("filter") && $("filter").value) || "").trim().toLowerCase();
+  const batches = selectedBatches();
+  const rows = scenarioRows(batches).filter((r) => !query || `${r.scenario} ${r.goal}`.toLowerCase().includes(query));
+  const body = rows.map((r) => {
+    const cells = batches.map((b) => {
+      const c = r.cells[b.id];
+      if (!c) return `<td class="sub">—</td>`;
+      const width = Math.max(0, Math.min(100, c.goal_rate));
+      return `<td class="rate" data-open="${escapeHtml(r.scenario)}" data-focus="${escapeHtml(b.id)}">
+        <strong>${fmt(c.goal_rate, 0)}%</strong> <span class="sub">goal (${fmt(c.goal_mean, 0)}% done)</span>
+        <div class="bar" title="${c.runs} runs"><span style="width:${width}%"></span></div>
+        <div class="sub">${fmt(c.alive_rate, 0)}% alive · ${fmt(c.ticks, 0)} ticks</div>
+        <div class="sub">${fmt(c.valid_rate, 1)}% valid${c.errors ? ` · <span class="fit low">${c.errors} errors</span>` : ""}${c.invalid ? ` · ${c.invalid} stale` : ""}</div>
+        <div class="sub">danger r ${fmt(c.danger_r, 2)} · ${money(c.cost)}${c.latency_p50 != null ? ` · ${fmt(c.latency_p50, 0)} ms` : ""}</div>
+        <div class="sub">${fitText(c.fit)}</div></td>`;
+    }).join("");
+    return `<tr><td class="row"><button data-open="${escapeHtml(r.scenario)}"><strong>${escapeHtml(r.scenario)}</strong><em>${escapeHtml(r.goal || "")}</em></button></td>${cells}</tr>`;
+  }).join("");
+  $("app").innerHTML = `${filterRows()}${batchPicker()}${warnings(batches)}
+    <div class="toolbar">
+      <input id="filter" type="search" placeholder="Filter scenarios" value="${escapeHtml(query)}">
+      <span class="sub">Model and personality choose the columns; open Folders to hide one batch. A cell: the share of runs that finished the group goal (and how much of it was done on average), the share of survivors alive at the end, valid decisions, how well Jev's danger score tracked the true danger (r), API cost and median latency, then personality fit: the average 0–3 score and the share of high / medium / low choices. Click a cell for its runs.</span>
+    </div>
+    ${batches.length ? `<div class="table-wrap"><table><thead><tr><th class="row">Scenario</th>${batches.map(columnHead).join("")}</tr></thead>
+      <tbody>${body || `<tr><td class="empty" colspan="${batches.length + 1}">Nothing matches.</td></tr>`}</tbody></table></div>` : ""}`;
+  const f = $("filter");
+  if (f && keepFocus) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+}
+function renderPeople() {
+  const batches = selectedBatches();
+  const people = personalityOptions().filter((p) => !state.hidePersonalities.has(p) && batches.some((b) => b.people[p]));
+  const body = people.map((p) => {
+    const cells = batches.map((b) => {
+      const row = b.people[p];
+      if (!row) return `<td class="sub">—</td>`;
+      return `<td>${fitText(row.fit)}<div class="sub">${row.decisions} decisions · ${fmt(row.alive_rate, 0)}% alive</div>
+        <div class="sub">${escapeHtml(actionSummary(row.actions, 5))}</div></td>`;
+    }).join("");
+    return `<tr><td class="row"><strong>${escapeHtml(p)}</strong></td>${cells}</tr>`;
+  }).join("");
+  $("app").innerHTML = `${filterRows()}${batchPicker()}${warnings(batches)}
+    <div class="toolbar"><span class="sub">Each personality across the selected batches: the fit of its choices, how often it survived, and what it chose most (share of its decisions). The same personality should look alike across batches and different from the others.</span></div>
+    ${batches.length ? `<div class="table-wrap"><table><thead><tr><th class="row">Personality</th>${batches.map(columnHead).join("")}</tr></thead>
+      <tbody>${body || `<tr><td class="empty" colspan="${batches.length + 1}">No personalities in these batches.</td></tr>`}</tbody></table></div>` : ""}`;
+}
+function renderBatches() {
+  const batches = selectedBatches();
+  const body = batches.map((b) => {
+    const totals = b.scenarios.reduce((t, s) => ({
+      decisions: t.decisions + s.decisions, errors: t.errors + s.errors, invalid: t.invalid + s.invalid,
+      cost: t.cost + s.cost, fallback: t.fallback + s.fallback,
+    }), { decisions: 0, errors: 0, invalid: 0, cost: 0, fallback: 0 });
+    return `<tr><td class="row"><strong>${escapeHtml(b.title)}</strong><em>${escapeHtml(b.id)}</em></td>
+      <td>${b.runs}</td><td>${escapeHtml(batchModels(b).join(", "))}<div class="sub">${escapeHtml(b.adapters.join(", "))} ${escapeHtml(b.modes.join(", "))}</div></td>
+      <td>${escapeHtml(b.seeds.join(", ") || "—")}</td><td>${escapeHtml(b.scenarios.map((s) => s.scenario).join(", "))}</td>
+      <td>${totals.decisions}</td><td>${totals.errors}${totals.invalid ? ` <span class="sub">+${totals.invalid} stale</span>` : ""}</td>
+      <td>${money(totals.cost)}${totals.fallback ? `<div class="sub">${totals.fallback} fallback</div>` : ""}</td>
+      <td>${new Date(b.newest * 1000).toLocaleString()}</td><td class="sub">${escapeHtml(b.notes || "")}</td></tr>`;
+  }).join("");
+  $("app").innerHTML = `${filterRows()}${batchPicker()}
+    <div class="table-wrap"><table><thead><tr><th class="row">Batch</th><th>Runs</th><th>Model</th><th>Seeds</th><th>Scenarios</th><th>Decisions</th><th>Errors</th><th>API cost</th><th>Newest run</th><th>Notes</th></tr></thead>
+    <tbody>${body || `<tr><td class="empty" colspan="10">No batches selected.</td></tr>`}</tbody></table></div>
+    <p class="sub">Add a <code>batch.json</code> with <code>{"title": "...", "notes": "..."}</code> to a batch folder to name it here.</p>`;
+}
+function pinKey(run) { return `${run.batch}|${run.run}`; }
+function renderRuns() {
+  const body = state.runs.map((r) => {
+    const key = pinKey(r);
+    const on = state.pinned.some((p) => pinKey(p) === key);
+    const people = (r.roster || []).map((p) => `${p.name} (${p.personality})`).join(", ");
+    return `<tr class="${on ? "pick" : ""}">
+      <td><input type="checkbox" data-pin="${escapeHtml(key)}" ${on ? "checked" : ""}></td>
+      <td>${escapeHtml(r.batch)}<div class="sub">${escapeHtml(r.run)}</div></td>
+      <td>${escapeHtml(r.seed ?? "—")}</td><td>${outcomePill(r)}<div class="sub">${escapeHtml(r.goal_progress || "")}</div></td>
+      <td>${r.alive ?? "—"} / ${r.survivors}<div class="sub">${escapeHtml(people)}</div></td>
+      <td>${fmt(r.ticks, 0)}</td><td>${r.decisions}</td>
+      <td>${r.errors}${r.invalid ? ` <span class="sub">+${r.invalid} stale</span>` : ""}${r.first_error ? `<div class="sub">${escapeHtml(r.first_error)}</div>` : ""}</td>
+      <td>${escapeHtml(actionSummary(r.actions))}</td><td>${fitText(r.fit)}</td><td>${money(r.cost)}</td>
+      <td><button data-log="${escapeHtml(key)}">Log</button></td></tr>`;
+  }).join("");
+  $("app").innerHTML = `<div class="crumb"><strong>${escapeHtml(state.scenario)}</strong>
+      <button id="compare" class="primary" ${state.pinned.length ? "" : "disabled"}>${state.pinned.length > 1 ? `Compare ${state.pinned.length} logs` : "Open log"}</button>
+      <span class="sub">Check two runs to read their logs side by side.</span></div>
+    <div class="table-wrap"><table class="runs"><thead><tr><th></th><th>Batch / run</th><th>Seed</th><th>Outcome</th><th>Alive</th><th>Ticks</th><th>Decisions</th><th>Errors</th><th>Actions</th><th>Personality fit</th><th>Cost</th><th></th></tr></thead>
+    <tbody>${body || `<tr><td class="empty" colspan="12">No runs in the selected batches.</td></tr>`}</tbody></table></div>`;
+}
+function personName(log, id) { return id ? (log.names && log.names[id]) || id : "world"; }
+function renderTimeline(log) {
+  if (log.error) return `<article class="log-card"><p class="empty">${escapeHtml(log.error)}</p></article>`;
+  const names = [...new Set(log.entries.map((e) => e.character || ""))].filter(Boolean);
+  const active = state.character;
+  const entries = log.entries.filter((e) => !active || (e.character || "") === active);
+  const buttons = [`<button data-who="" class="${active ? "" : "on"}">Everyone</button>`]
+    .concat(names.map((id) => `<button data-who="${escapeHtml(id)}" class="${active === id ? "on" : ""}">${escapeHtml(personName(log, id))}</button>`)).join("");
+  const rows = entries.map((e) => {
+    if (e.kind !== "decision") {
+      return `<div class="entry event"><div>t${e.tick ?? ""}</div><div>${escapeHtml(personName(log, e.character))}</div><div>${escapeHtml(e.text)}</div></div>`;
+    }
+    const probs = (e.top || []).map(([k, p]) => `${k} ${Math.round(p * 100)}%`).join(" · ");
+    const flags = [e.adapter, e.fallback ? "budget fallback" : "", e.reflected ? "changed by reflection" : ""].filter(Boolean).join(" · ");
+    return `<div class="entry ${e.error ? "error" : ""}"><div>t${e.tick}</div>
+      <div class="who">${escapeHtml(personName(log, e.character))}<small>${escapeHtml(e.personality || "none")}</small></div>
+      <div><strong>${escapeHtml(e.chosen_desc || e.chosen || "(none)")}</strong>
+        <span class="sub">${escapeHtml(e.menu)} · ${escapeHtml(e.trigger)} · HP ${fmt(e.hp)} · food ${fmt(e.food)} · water ${fmt(e.water)} · danger ${fmt(e.danger, 2)} (true ${fmt(e.true_danger, 2)})${e.latency_ms ? ` · ${fmt(e.latency_ms, 0)} ms` : ""}</span>
+        ${e.error ? `<div>${escapeHtml(e.error)}</div>` : ""}
+        ${probs ? `<div class="probs">${escapeHtml(probs)}</div>` : ""}
+        ${e.fit != null ? `<div class="fit ${fitBand(e.fit)}">fit ${fmt(e.fit, 2)} · ${BAND_WORDS[fitBand(e.fit)]} <span class="sub">(rates ${e.fit_of ? escapeHtml(e.fit_of) : "the previous choice"})</span></div>` : ""}
+        ${flags ? `<div class="sub">${escapeHtml(flags)}</div>` : ""}
+        <details data-n="${e.n}"><summary>Prompt and options</summary><div class="detail"></div></details></div></div>`;
+  }).join("");
+  const ep = log.episode || {};
+  const roster = (log.roster || []).map((p) => `${p.name} (${p.personality})`).join(", ");
+  return `<article class="log-card" data-batch="${escapeHtml(log.batch)}" data-run="${escapeHtml(log.run)}">
+    <h2>${escapeHtml(log.title)}</h2>
+    <div class="meta">seed ${escapeHtml(log.seed ?? "—")} · ${fmt(ep.tick, 0)} ticks · ${escapeHtml(ep.goal_progress || "no episode end")} · ${ep.alive ?? "?"} alive · ${money(ep.api_spent_usd)}<div>${escapeHtml(roster)}</div></div>
+    <div class="filters">${buttons}</div>${rows || `<p class="empty">No decisions in this run.</p>`}</article>`;
+}
+function sequences(log) {
+  const by = {};
+  for (const e of log.entries || []) {
+    if (e.kind !== "decision" || !e.character || (state.character && e.character !== state.character)) continue;
+    (by[e.character] = by[e.character] || []).push(e);
+  }
+  return by;
+}
+function renderDiff(logs) {
+  if (logs.length < 2) return "";
+  const [left, right] = logs;
+  const a = sequences(left), b = sequences(right);
+  const sections = [...new Set([...Object.keys(a), ...Object.keys(b)])].map((id) => {
+    const sa = a[id] || [], sb = b[id] || [];
+    const rows = [];
+    for (let i = 0; i < Math.max(sa.length, sb.length); i++) {
+      const ea = sa[i], eb = sb[i];
+      const cls = ea && eb && ea.kind_action === eb.kind_action && !ea.error === !eb.error ? "match" : "miss";
+      rows.push(`<tr><td>${i + 1}</td><td class="${cls}">${ea ? `t${ea.tick} ${escapeHtml(ea.chosen)}${ea.error ? " · error" : ""}` : "—"}</td><td class="${cls}">${eb ? `t${eb.tick} ${escapeHtml(eb.chosen)}${eb.error ? " · error" : ""}` : "—"}</td></tr>`);
+    }
+    return `<h3>${escapeHtml(personName(left, id))}</h3><table class="diff"><thead><tr><th>#</th><th>${escapeHtml(left.title)}</th><th>${escapeHtml(right.title)}</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  }).join("");
+  return `<section class="log-card" style="margin-bottom:14px"><h2>Action sequence</h2><p class="meta">Decisions line up in order for each survivor. Matching kinds of action (forage, harvest, attack …) are dimmed; a different target does not count as a difference.</p>${sections || `<p class="empty">No decisions from the selected survivors.</p>`}</section>`;
+}
+function renderLogs() {
+  const cards = state.logs.map(renderTimeline).join("");
+  $("app").innerHTML = `${renderDiff(state.logs)}${state.logs.length > 1 ? `<div class="split">${cards}</div>` : cards}`;
+}
+function render() {
+  const top = ["scenarios", "people", "batches"].includes(state.view);
+  $("back").hidden = top;
+  document.querySelectorAll(".nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === state.view));
+  if (top) $("status").textContent = statusText();
+  if (state.view === "scenarios") renderScenarios();
+  else if (state.view === "people") renderPeople();
+  else if (state.view === "batches") renderBatches();
+  else if (state.view === "runs") { $("status").textContent = `${state.runs.length} runs of ${state.scenario}`; renderRuns(); }
+  else renderLogs();
+}
+
+// ------------------------------------------------------------------ data
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  return response.json();
+}
+async function loadIndex() {
+  $("status").textContent = "Scanning folders…";
+  try {
+    const data = await getJson("/api/index");
+    state.root = data.root; state.batches = data.batches || [];
+    state.fitHigh = data.fit_high ?? 1.8; state.fitMedium = data.fit_medium ?? 1.0;
+  } catch (err) {
+    $("app").innerHTML = `<div class="notice">Could not read the runs (${escapeHtml(err.message)}). Is <code>python scripts/bench_viewer.py</code> running?</div>`;
+    $("status").textContent = "No connection";
+    return;
+  }
+  const known = new Set(state.batches.map((b) => b.id));
+  const stored = readStore("jev-bench-batches");
+  state.selected = new Set((stored || [...known]).filter((id) => known.has(id)));
+  for (const id of known) if (!stored || !stored.includes(id)) state.selected.add(id);  // new batches start shown
+  const filters = readStore("jev-bench-filters") || {};
+  state.hideModels = new Set(filters.models || []);
+  state.hidePersonalities = new Set(filters.personalities || []);
+  if (!["scenarios", "people", "batches"].includes(state.view)) state.view = "scenarios";
+  render();
+}
+function rememberFilters() {
+  writeStore("jev-bench-filters", { models: [...state.hideModels], personalities: [...state.hidePersonalities] });
+}
+async function openScenario(name, focus) {
+  state.scenario = name; state.view = "runs"; state.pinned = [];
+  $("status").textContent = "Loading runs…";
+  const lists = await Promise.all(selectedBatches().map((b) => getJson(`/api/runs?${new URLSearchParams({ batch: b.id, scenario: name })}`)));
+  state.runs = lists.flatMap((d) => d.runs || []);
+  state.runs.sort((a, b) => (a.batch === focus ? 0 : 1) - (b.batch === focus ? 0 : 1) || a.batch.localeCompare(b.batch) || String(a.run).localeCompare(String(b.run)));
+  $("status").textContent = `${state.runs.length} runs of ${name}`;
+  render();
+}
+async function openLogs(runs) {
+  state.view = "logs"; state.character = "";
+  $("status").textContent = "Loading logs…";
+  state.logs = await Promise.all(runs.map((r) => getJson(`/api/log?${new URLSearchParams({ batch: r.batch, run: r.run })}`)));
+  const n = state.logs.reduce((s, l) => s + (l.entries || []).filter((e) => e.kind === "decision").length, 0);
+  $("status").textContent = `${n} decisions across ${state.logs.length} log${state.logs.length > 1 ? "s" : ""}`;
+  render();
+}
+
+// ------------------------------------------------------------------ events
+function toggleHidden(set, value) { if (set.has(value)) set.delete(value); else set.add(value); rememberFilters(); render(); }
+document.body.addEventListener("change", (event) => {
+  const box = event.target;
+  if (box.dataset.batch) {
+    if (box.checked) state.selected.add(box.dataset.batch); else state.selected.delete(box.dataset.batch);
+    writeStore("jev-bench-batches", [...state.selected]);
+    render();
+  }
+  if (box.dataset.pin) {
+    const run = state.runs.find((r) => pinKey(r) === box.dataset.pin);
+    if (!run) return;
+    if (box.checked) { if (!state.pinned.some((p) => pinKey(p) === box.dataset.pin)) state.pinned.push(run); }
+    else state.pinned = state.pinned.filter((p) => pinKey(p) !== box.dataset.pin);
+    if (state.pinned.length > 2) state.pinned = state.pinned.slice(-2);
+    render();
+  }
+});
+document.body.addEventListener("click", (event) => {
+  const t = event.target;
+  const nav = t.closest(".nav [data-view]");
+  if (nav) { state.view = nav.dataset.view; render(); return; }
+  const all = t.closest("[data-all]");
+  if (all) {
+    const [hidden, options] = all.dataset.all === "model" ? [state.hideModels, modelOptions()] : [state.hidePersonalities, personalityOptions()];
+    const off = allOn(hidden, options);
+    hidden.clear();
+    if (off) options.forEach((o) => hidden.add(o));
+    rememberFilters(); render(); return;
+  }
+  const model = t.closest("[data-model]");
+  if (model) { toggleHidden(state.hideModels, model.dataset.model); return; }
+  const person = t.closest("[data-personality]");
+  if (person) { toggleHidden(state.hidePersonalities, person.dataset.personality); return; }
+  const open = t.closest("[data-open]");
+  if (open) { openScenario(open.dataset.open, open.dataset.focus || ""); return; }
+  const log = t.closest("[data-log]");
+  if (log) { const run = state.runs.find((r) => pinKey(r) === log.dataset.log); if (run) openLogs([run]); return; }
+  if (t.id === "compare") { openLogs(state.pinned.slice(0, 2)); return; }
+  const who = t.closest("[data-who]");
+  if (who && state.view === "logs") { state.character = who.dataset.who; render(); }
+});
+document.body.addEventListener("toggle", async (event) => {
+  const details = event.target;
+  if (details.id === "folders") { state.foldersOpen = details.open; return; }
+  if (!details.dataset || details.dataset.n == null || !details.open) return;
+  const slot = details.querySelector(".detail");
+  if (!slot || slot.dataset.loaded) return;
+  const card = details.closest(".log-card");
+  slot.textContent = "Loading…";
+  const data = await getJson(`/api/entry?${new URLSearchParams({ batch: card.dataset.batch, run: card.dataset.run, n: details.dataset.n })}`);
+  slot.dataset.loaded = "1";
+  const probs = Object.entries(data.probs || {}).sort((a, b) => b[1] - a[1]).map(([k, p]) => `${k} ${Math.round(p * 100)}%`).join(", ");
+  const refl = data.reflection && Object.keys(data.reflection).length ? `\n\nReflection: ${JSON.stringify(data.reflection)}` : "";
+  slot.innerHTML = `<pre>${escapeHtml(data.state || "(no prompt text: an offline decision)")}\n\nOptions: ${escapeHtml((data.options || []).join(", "))}${probs ? `\n\nProbabilities: ${escapeHtml(probs)}` : ""}${escapeHtml(refl)}\n\nUsage: ${escapeHtml(JSON.stringify(data.usage || {}))}</pre>`;
+}, true);
+document.body.addEventListener("input", (event) => { if (event.target.id === "filter") renderScenarios(); });
+$("refresh").addEventListener("click", loadIndex);
+$("back").addEventListener("click", () => { state.view = state.view === "logs" && state.runs.length ? "runs" : "scenarios"; render(); });
+loadIndex();
+</script>
+</body>
+</html>
