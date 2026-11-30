@@ -69,6 +69,16 @@ def test_sell_price_id_is_gold():
 	assert ids(options_from_masks(masks()), "Sell") == ["sell:0:10", "sell:0:50", "sell:0:99"]
 
 
+def test_a_mask_without_prices_yields_no_price_options():
+	no_prices = masks(
+		Sell={"InventoryItem": [1, 0] + [0] * 10 + [1]},
+		GiveGold={"Target": [0, 1] + [0] * 98 + [1]},
+	)
+
+	assert ids(options_from_masks(no_prices), "Sell") == []
+	assert ids(options_from_masks(no_prices), "GiveGold") == []
+
+
 def test_buy_follows_market_order_and_mask():
 	assert ids(options_from_masks(masks(), market_rows=[2, 1, 0]), "Buy") == ["buy:2"]
 

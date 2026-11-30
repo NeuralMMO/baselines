@@ -109,7 +109,7 @@ def _sell_options(masks, max_sell_items, sell_prices) -> list[Option]:
 	slots = _allowed_rows(
 		range(len(sell["InventoryItem"]) - 1), sell["InventoryItem"], max_sell_items
 	)
-	prices = [price for price in sell_prices if 0 <= price < len(sell["Price"])]
+	prices = [price for price in sell_prices if 0 <= price < len(sell.get("Price", ()))]
 	return [
 		Option(f"sell:{slot}:{price + 1}", "Sell", {"InventoryItem": slot, "Price": price})
 		for slot in slots
@@ -156,7 +156,7 @@ def _give_gold_options(masks, targets, max_give_targets, give_gold_prices) -> li
 		give_gold["Target"],
 		max_give_targets,
 	)
-	prices = [price for price in give_gold_prices if 0 <= price < len(give_gold["Price"])]
+	prices = [price for price in give_gold_prices if 0 <= price < len(give_gold.get("Price", ()))]
 	return [
 		Option(f"give_gold:{target}:{price + 1}", "GiveGold", {"Price": price, "Target": target})
 		for target in give_targets
