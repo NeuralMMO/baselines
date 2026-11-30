@@ -1,0 +1,109 @@
+name: jev-agents
+
+# The Jev survivor game, live viewer and launchers on Linux, macOS and Windows.
+# Free: only the offline bot and the fake System One service run here (no API key).
+# Separate from `checks` (the repo-wide gate), and only runs when these files change.
+
+on:
+  push:
+    paths:
+      - "jev_agents/**"
+      - "llm_harness/**"
+      - "config/jev_agents.json"
+      - "config/personalities.json"
+      - "scripts/play_jev_agents.py"
+      - "scripts/jev_live.py"
+      - "scripts/smoke_jev_live.py"
+      - "scripts/setup_jev.py"
+      - "scripts/build_launcher.py"
+      - "scripts/bench_viewer.py"
+      - "tests/fast/*jev_agents*"
+      - ".github/workflows/jev-agents.yml"
+  pull_request:
+    paths:
+      - "jev_agents/**"
+      - "llm_harness/**"
+      - "config/jev_agents.json"
+      - "config/personalities.json"
+      - "scripts/play_jev_agents.py"
+      - "scripts/jev_live.py"
+      - "scripts/smoke_jev_live.py"
+      - "scripts/setup_jev.py"
+      - "scripts/build_launcher.py"
+      - "scripts/bench_viewer.py"
+      - "tests/fast/*jev_agents*"
+      - ".github/workflows/jev-agents.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: jev-agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+          cache-dependency-path: scripts/setup_jev.py
+
+      - name: Reuse generated maps
+        uses: actions/cache@v4
+        with:
+          path: maps
+          key: nmmo-2.1.2-maps-${{ runner.os }}
+
+      - name: Set up the game environment
+        run: python scripts/setup_jev.py
+
+      - name: Pick the environment's Python
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then py=.venv/Scripts/python.exe; else py=.venv/bin/python; fi
+          echo "PY=$py" >> "$GITHUB_ENV"
+
+      - name: Fast tests (jev_agents)
+        run: $PY -m pytest tests/fast -q -k jev_agents
+
+      - name: Offline bot game
+        run: $PY scripts/play_jev_agents.py --ticks 60 --every 30
+
+      - name: System One path against the offline fake
+        run: $PY scripts/play_jev_agents.py --provider fake --ticks 40 --every 20 --set decision_mode=parallel
+
+      - name: Live viewer
+        run: $PY scripts/smoke_jev_live.py --provider fake --ticks 30
+
+      - name: Build the launcher
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then python -m pip install ziglang; fi
+          python scripts/build_launcher.py
+
+      - name: Start the launcher as a double-click would, then play through it
+        run: |
+          case "$RUNNER_OS" in
+            Linux) ./build/jev-survivors.sh ;;
+            macOS) ./build/JevSurvivors.app/Contents/MacOS/JevSurvivors ;;
+            Windows) powershell -NoProfile -Command "Start-Process build/JevSurvivors.exe" ;;
+          esac
+          $PY scripts/smoke_jev_live.py --attach --ticks 20
+
+      - name: Keep the logs when something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jev-agents-logs-${{ matrix.os }}
+          path: runs/jev_agents/
+          if-no-files-found: ignore
